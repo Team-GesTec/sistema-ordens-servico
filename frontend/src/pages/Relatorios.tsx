@@ -13,6 +13,7 @@ import { clienteService } from "../services/cliente";
 import { departamentoService } from "../services/departamento";
 import { ordemServicoService } from "../services/ordemServico";
 import { publishToast } from "../services/feedbackEvents";
+import FilterDrawer from "../components/common/FilterDrawer";
 import { getStoredUser } from "../services/auth";
 import type {
     Cliente,
@@ -143,7 +144,6 @@ function Relatorios() {
     const [dados, setDados] = useState<DadosRelatorio>({ ordens: [], clientes: [], departamentos: [] });
     const [carregando, setCarregando] = useState(true);
     const [erro, setErro] = useState<string | null>(null);
-    const [filtrosRascunho, setFiltrosRascunho] = useState<FiltrosRelatorio>(criarFiltrosPadrao);
     const [filtros, setFiltros] = useState<FiltrosRelatorio>(criarFiltrosPadrao);
 
     const carregarDados = useCallback(async () => {
@@ -277,8 +277,8 @@ function Relatorios() {
         };
     }).filter((item) => item.ordens > 0).sort((a, b) => b.ordens - a.ordens).slice(0, 8), [dados.clientes, filtros, ordensPeriodo, ordensPorEntidade]);
 
-    const atualizaRascunho = (campo: keyof FiltrosRelatorio, valor: string) => {
-        setFiltrosRascunho((atual) => ({ ...atual, [campo]: valor }));
+    const atualizaFiltro = (campo: keyof FiltrosRelatorio, valor: string) => {
+        setFiltros((atual) => ({ ...atual, [campo]: valor }));
     };
 
     return (
@@ -302,33 +302,28 @@ function Relatorios() {
 
                 {erro && <div className="analysis-alert analysis-alert--error" role="alert">{erro}</div>}
 
-                <form className="analysis-filter-bar" onSubmit={(event) => { event.preventDefault(); setFiltros(filtrosRascunho); }}>
-                    <label>
-                        <span>Início do período</span>
-                        <input type="date" value={filtrosRascunho.inicio} onChange={(event) => atualizaRascunho("inicio", event.target.value)} />
-                    </label>
-                    <label>
-                        <span>Fim do período</span>
-                        <input type="date" value={filtrosRascunho.fim} onChange={(event) => atualizaRascunho("fim", event.target.value)} />
-                    </label>
-                    <label>
-                        <span>Departamento</span>
-                        <select value={filtrosRascunho.departamentoId} onChange={(event) => atualizaRascunho("departamentoId", event.target.value)}>
-                            <option value="">Todos os departamentos</option>
-                            {dados.departamentos.map((departamento) => <option key={departamento.id} value={departamento.id}>{departamento.nome}</option>)}
-                        </select>
-                    </label>
-                    <label>
-                        <span>Cliente</span>
-                        <select value={filtrosRascunho.clienteId} onChange={(event) => atualizaRascunho("clienteId", event.target.value)}>
-                            <option value="">Todos os clientes</option>
-                            {dados.clientes.map((cliente) => <option key={cliente.id} value={cliente.id}>{cliente.nome}</option>)}
-                        </select>
-                    </label>
-                    <button type="submit" className="btn btn-secondary" disabled={carregando}>
-                        <i className="fa-solid fa-check" aria-hidden="true" /> Aplicar filtros
-                    </button>
-                </form>
+                <div className="analysis-filter-bar analysis-filter-bar-trigger">
+                    <FilterDrawer
+                        activeCount={Object.values(filtros).filter(Boolean).length}
+                        onClear={() => setFiltros(criarFiltrosPadrao())}
+                        title="Filtros dos relatórios"
+                    >
+                        <details className="gestec-filter-group" open>
+                            <summary>Período de análise</summary>
+                            <div className="gestec-filter-group-content">
+                                <div className="gestec-filter-field"><label htmlFor="relatorio-inicio">Início do período</label><input id="relatorio-inicio" type="date" max={filtros.fim || undefined} value={filtros.inicio} onChange={(event) => atualizaFiltro("inicio", event.target.value)} /></div>
+                                <div className="gestec-filter-field"><label htmlFor="relatorio-fim">Fim do período</label><input id="relatorio-fim" type="date" min={filtros.inicio || undefined} value={filtros.fim} onChange={(event) => atualizaFiltro("fim", event.target.value)} /></div>
+                            </div>
+                        </details>
+                        <details className="gestec-filter-group" open>
+                            <summary>Entidades</summary>
+                            <div className="gestec-filter-group-content">
+                                <div className="gestec-filter-field"><label htmlFor="relatorio-departamento">Departamento</label><select id="relatorio-departamento" value={filtros.departamentoId} onChange={(event) => atualizaFiltro("departamentoId", event.target.value)}><option value="">Todos os departamentos</option>{dados.departamentos.map((departamento) => <option key={departamento.id} value={departamento.id}>{departamento.nome}</option>)}</select></div>
+                                <div className="gestec-filter-field"><label htmlFor="relatorio-cliente">Cliente</label><select id="relatorio-cliente" value={filtros.clienteId} onChange={(event) => atualizaFiltro("clienteId", event.target.value)}><option value="">Todos os clientes</option>{dados.clientes.map((cliente) => <option key={cliente.id} value={cliente.id}>{cliente.nome}</option>)}</select></div>
+                            </div>
+                        </details>
+                    </FilterDrawer>
+                </div>
 
                 {carregando ? (
                     <div className="analysis-state" role="status"><i className="fa-solid fa-spinner fa-spin" aria-hidden="true" /> Carregando indicadores reais...</div>

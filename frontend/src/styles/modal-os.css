@@ -666,3 +666,129 @@
   }
 }
 
+
+
+/* SGOS: modal central de filtros; seleção aplica-se imediatamente. */
+.gestec-app .gestec-filter-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(7, 20, 42, .46);
+    backdrop-filter: blur(3px);
+}
+.gestec-app .gestec-filter-drawer {
+    width: min(760px, calc(100vw - 32px));
+    height: auto;
+    max-height: min(86dvh, 900px);
+    border: 1px solid var(--gestec-border, #d4e6ef);
+    border-radius: 18px;
+    box-shadow: 0 24px 72px rgba(7, 36, 69, .28);
+    overflow: hidden;
+    animation: sgos-filter-modal-in .16s ease-out;
+}
+@keyframes sgos-filter-modal-in {
+    from { opacity: .65; transform: translateY(8px) scale(.99); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.gestec-app .gestec-filter-drawer-content {
+    flex: 1 1 auto;
+    max-height: calc(86dvh - 150px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.gestec-app .gestec-filter-drawer-footer {
+    justify-content: flex-end;
+}
+.gestec-app .gestec-filter-drawer-footer:empty {
+    display: none;
+}
+@media (max-width: 640px) {
+    .gestec-app .gestec-filter-overlay {
+        padding: 12px;
+    }
+    .gestec-app .gestec-filter-drawer {
+        width: calc(100vw - 24px);
+        max-height: 92dvh;
+        border-radius: 14px;
+    }
+    .gestec-app .gestec-filter-drawer-content {
+        max-height: calc(92dvh - 140px);
+        padding: 18px;
+    }
+}
+
+.gestec-app .ordem-card--arrastavel {
+    cursor: grab;
+}
+.gestec-app .ordem-card--arrastavel:active {
+    cursor: grabbing;
+}
+
+
+.gestec-app .ordens-quick-filters,
+.gestec-app .ordens-active-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+}
+.gestec-app .ordens-quick-filters button {
+    min-height: 32px;
+    padding: 6px 12px;
+    border: 1px solid var(--gestec-border, #d4e6ef);
+    border-radius: 999px;
+    background: var(--gestec-surface, #fff);
+    color: var(--gestec-text, #34536b);
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+}
+.gestec-app .ordens-quick-filters button.active {
+    border-color: var(--gestec-primary, #1689ca);
+    background: var(--gestec-primary-soft, #eaf5fc);
+    color: var(--gestec-primary, #087fbd);
+}
+.gestec-app .ordens-quick-filters button:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+.gestec-app .ordens-active-filters {
+    color: var(--gestec-muted, #718ba0);
+    font-size: 11px;
+}
+.gestec-app .ordens-active-filters button {
+    max-width: 100%;
+    padding: 5px 9px;
+    border: 1px solid var(--gestec-border, #d4e6ef);
+    border-radius: 999px;
+    background: var(--gestec-surface, #fff);
+    color: var(--gestec-text, #34536b);
+    font-size: 11px;
+    cursor: pointer;
+}
+.gestec-app .gestec-filter-group {
+    border: 1px solid var(--gestec-border, #d4e6ef);
+    border-radius: 11px;
+    background: var(--gestec-surface, #fff);
+}
+.gestec-app .gestec-filter-group + .gestec-filter-group {
+    margin-top: 12px;
+}
+.gestec-app .gestec-filter-group > summary {
+    padding: 12px 14px;
+    color: var(--gestec-text, #31516b);
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+}
+.gestec-app .gestec-filter-group-content {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 4px 14px 14px;
+}

@@ -1,0 +1,380 @@
+/* Ajustes finais responsivos do SGOS. As regras só alteram a composição em tablet/celular;
+   o layout desktop aprovado (>= 1024px) permanece sob as regras atuais. */
+.gestec-mobile-menu-trigger,
+.gestec-mobile-sidebar-backdrop,
+.sidebar-mobile-close {
+  display: none;
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .gestec-mobile-menu-trigger {
+    position: fixed;
+    z-index: 1080;
+    top: 12px;
+    left: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--gestec-border, rgba(120, 140, 170, .35));
+    border-radius: 12px;
+    background: var(--gestec-surface, #fff);
+    color: var(--gestec-text, #15243a);
+    box-shadow: 0 6px 18px rgba(18, 36, 62, .14);
+    font-size: 23px;
+    cursor: pointer;
+  }
+  .gestec-mobile-sidebar-backdrop {
+    position: fixed;
+    z-index: 1090;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: rgba(7, 17, 31, .52);
+  }
+  .gestec-app #gestec-primary-sidebar,
+  .gestec-app #gestec-primary-sidebar:not(:hover):not(:focus-within),
+  .gestec-app #gestec-primary-sidebar:hover,
+  .gestec-app #gestec-primary-sidebar:focus-within {
+    position: fixed !important;
+    z-index: 1100 !important;
+    inset: 0 auto 0 0 !important;
+    width: 80vw !important;
+    min-width: 80vw !important;
+    max-width: 80vw !important;
+    height: 100dvh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    transform: translateX(-105%) !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    overflow: hidden !important;
+  }
+  .gestec-app #gestec-primary-sidebar.mobile-aberta {
+    transform: translateX(0) !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    box-shadow: 18px 0 44px rgba(5, 25, 63, .28) !important;
+  }
+  .gestec-app #gestec-primary-sidebar .menu-item span,
+  .gestec-app #gestec-primary-sidebar .sidebar-section-label,
+  .gestec-app #gestec-primary-sidebar .sidebar-theme-toggle > span,
+  .gestec-app #gestec-primary-sidebar .perfil-informacoes { display: initial !important; }
+  .gestec-app #gestec-primary-sidebar .sidebar-brand { display: flex !important; justify-content: flex-start !important; width: calc(100% - 52px) !important; min-height: 48px !important; }
+  .gestec-app #gestec-primary-sidebar .sidebar-nav-viewport { width: 100% !important; min-height: 0 !important; flex: 1 1 auto !important; overflow-y: auto !important; }
+  .gestec-app #gestec-primary-sidebar .sidebar-nav,
+  .gestec-app #gestec-primary-sidebar .sidebar-nav-section { width: 100% !important; flex-direction: column !important; align-items: stretch !important; gap: 6px !important; overflow: visible !important; }
+  .gestec-app #gestec-primary-sidebar .menu-item { display: flex !important; width: 100% !important; min-width: 0 !important; min-height: 46px !important; justify-content: flex-start !important; gap: 12px !important; padding: 0 12px !important; }
+  .gestec-app #gestec-primary-sidebar .sidebar-mobile-close { position: absolute; top: 16px; right: 14px; display: inline-flex !important; align-items: center; justify-content: center; width: 42px; height: 42px; border: 0; border-radius: 10px; background: transparent; color: inherit; font-size: 28px; cursor: pointer; }
+  .gestec-app .app-workspace {
+    width: calc(100% - 68px) !important;
+    margin-left: 68px !important;
+    min-width: 0;
+  }
+  .gestec-app {
+    --gestec-sidebar-width: 68px;
+    --gestec-sidebar-expanded-width: 220px;
+  }
+  .gestec-app .app-workspace {
+    width: calc(100% - var(--gestec-sidebar-width)) !important;
+    margin-left: var(--gestec-sidebar-width) !important;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .gestec-mobile-menu-trigger {
+    position: fixed;
+    z-index: 1080;
+    top: max(10px, env(safe-area-inset-top));
+    left: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--gestec-border, rgba(120, 140, 170, .35));
+    border-radius: 12px;
+    background: var(--gestec-surface, #fff);
+    color: var(--gestec-text, #15243a);
+    box-shadow: 0 6px 18px rgba(18, 36, 62, .14);
+    font-size: 23px;
+    line-height: 1;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .gestec-mobile-menu-trigger:focus-visible,
+  .sidebar-mobile-close:focus-visible {
+    outline: 3px solid var(--gestec-primary, #1686c9);
+    outline-offset: 2px;
+  }
+  .gestec-mobile-sidebar-backdrop {
+    position: fixed;
+    z-index: 1090;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: rgba(7, 17, 31, .52);
+    cursor: default;
+  }
+  .gestec-app #gestec-primary-sidebar,
+  .gestec-app #gestec-primary-sidebar:not(:hover):not(:focus-within),
+  .gestec-app #gestec-primary-sidebar:hover,
+  .gestec-app #gestec-primary-sidebar:focus-within {
+    position: fixed !important;
+    z-index: 1100 !important;
+    inset: 0 auto 0 0 !important;
+    width: 80vw !important;
+    min-width: 80vw !important;
+    max-width: 80vw !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    padding: 16px 14px max(16px, env(safe-area-inset-bottom)) !important;
+    margin: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    transform: translateX(-105%) !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    box-shadow: none !important;
+    transition: transform .22s ease, visibility .22s ease !important;
+  }
+  .gestec-app #gestec-primary-sidebar.mobile-aberta {
+    transform: translateX(0) !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    box-shadow: 18px 0 44px rgba(5, 25, 63, .28) !important;
+  }
+  .gestec-app #gestec-primary-sidebar .sidebar-brand {
+    display: flex !important;
+    justify-content: flex-start !important;
+    width: calc(100% - 52px) !important;
+    min-height: 48px !important;
+    padding: 0 !important;
+  }
+  .gestec-app #gestec-primary-sidebar .sidebar-brand-text,
+  .gestec-app #gestec-primary-sidebar .sidebar-section-label,
+  .gestec-app #gestec-primary-sidebar .menu-item span,
+  .gestec-app #gestec-primary-sidebar .sidebar-theme-toggle > span,
+  .gestec-app #gestec-primary-sidebar .perfil-informacoes,
+  .gestec-app #gestec-primary-sidebar .sidebar-perfil > i {
+    display: initial !important;
+  }
+  .gestec-app #gestec-primary-sidebar .sidebar-brand-logo {
+    justify-content: flex-start !important;
+  }
+  .gestec-app #gestec-primary-sidebar .sidebar-logo-reduzida,
+  .gestec-app #gestec-primary-sidebar .sidebar-logo-dark-reduzida {
+    display: none !important;
+  }
+  .gestec-app #gestec-primary-sidebar .sidebar-logo-expandida,
+  .gestec-app #gestec-primary-sidebar .sidebar-logo-dark-expandida {
+    display: block !important;
+  }
+  .gestec-app #gestec-primary-sidebar .sidebar-nav-viewport {
+    width: 100% !important;
+    min-height: 0 !important;
+    flex: 1 1 auto !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+  }
+  .gestec-app #gestec-primary-sidebar .sidebar-nav,
+  .gestec-app #gestec-primary-sidebar .sidebar-nav-section {
+    width: 100% !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+    overflow: visible !important;
+  }
+  .gestec-app #gestec-primary-sidebar .sidebar-divider {
+    display: flex !important;
+  }
+  .gestec-app #gestec-primary-sidebar .menu-item {
+    display: flex !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 46px !important;
+    justify-content: flex-start !important;
+    gap: 12px !important;
+    margin: 0 !important;
+    padding: 0 12px !important;
+  }
+  .gestec-app #gestec-primary-sidebar .menu-item i {
+    width: 22px !important;
+    min-width: 22px !important;
+    flex: 0 0 22px !important;
+    justify-content: center !important;
+  }
+  .gestec-app #gestec-primary-sidebar .sidebar-mobile-close {
+    position: absolute;
+    top: 16px;
+    right: 14px;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: inherit;
+    font-size: 28px;
+    cursor: pointer;
+  }
+  .gestec-app .app-workspace {
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding-top: 58px !important;
+    overflow-x: clip;
+  }
+  .gestec-app .main,
+  .gestec-app .container,
+  .gestec-app .gestec-page-content {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .gestec-app .gestec-notification-panel {
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border-radius: 0 !important;
+  }
+  .gestec-app .gestec-filter-overlay {
+    align-items: stretch;
+    padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+  }
+  .gestec-app .gestec-filter-drawer {
+    width: 100% !important;
+    max-width: none !important;
+    max-height: 100% !important;
+    border-radius: 14px !important;
+  }
+  .gestec-app .gestec-filter-drawer-content {
+    min-height: 0;
+    max-height: none !important;
+    padding: 16px !important;
+    overscroll-behavior: contain;
+  }
+  .gestec-app .gestec-filter-drawer-footer {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .gestec-app .ordens-kanban {
+    grid-template-columns: repeat(5, minmax(78vw, 1fr));
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+  }
+  .gestec-app .ordens-kanban-column {
+    scroll-snap-align: start;
+  }
+  .gestec-app .ordem-kanban-mover button,
+  .gestec-app .ordem-kanban-mover select,
+  .gestec-app .gestec-filter-trigger,
+  .gestec-app .gestec-notification-tabs button,
+  .gestec-app .gestec-notification-footer button {
+    min-height: 44px;
+  }
+  .gestec-app .table-scroll,
+  .gestec-app .gestec-table-scroll,
+  .gestec-app .analysis-table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gestec-app #gestec-primary-sidebar {
+    transition-duration: .01ms !important;
+  }
+}
+
+/* Estados de navegação e rota inexistente, mantendo os tokens visuais do SGOS. */
+.sgos-not-found {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  box-sizing: border-box;
+  background: var(--gestec-page-bg, #f4f8fb);
+  color: var(--gestec-text, #15243a);
+}
+.sgos-not-found-card {
+  width: min(100%, 520px);
+  padding: clamp(24px, 5vw, 44px);
+  border: 1px solid var(--gestec-border, #d8e6ef);
+  border-radius: 20px;
+  background: var(--gestec-surface, #fff);
+  box-shadow: 0 18px 55px rgba(18, 57, 88, .10);
+  text-align: center;
+}
+.sgos-not-found-code { color: var(--gestec-primary, #1686c9); font-size: clamp(56px, 12vw, 88px); font-weight: 800; line-height: 1; }
+.sgos-not-found-card h1 { margin: 16px 0 8px; font-size: clamp(22px, 4vw, 30px); }
+.sgos-not-found-card p { color: var(--gestec-muted, #60758a); line-height: 1.6; }
+.sgos-not-found-action { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 16px; padding: 0 20px; border-radius: 10px; background: var(--gestec-primary, #1686c9); color: #fff; font-weight: 700; text-decoration: none; }
+
+/* O acesso às visualizações fica junto ao atalho global de notificações. */
+.ordens-views-toolbar-placement {
+  position: fixed;
+  z-index: 82;
+  right: 86px;
+  bottom: 24px;
+}
+.ordens-views-toolbar-placement .ordens-views-open {
+  width: 58px;
+  height: 58px;
+  min-width: 58px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 17px;
+  background: var(--gestec-surface, #fff);
+  box-shadow: 0 8px 26px rgba(18, 36, 62, .16);
+}
+.ordens-views-toolbar-placement .ordens-views-open span { display: none; }
+@media (max-width: 767px) {
+  .ordens-views-toolbar-placement { right: 78px; bottom: 20px; }
+  .ordens-views-toolbar-placement .ordens-views-open { width: 54px; height: 54px; min-width: 54px; border-radius: 16px; }
+}
+.ordens-views-control { position: relative; }
+.ordens-views-dropdown {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  width: min(300px, calc(100vw - 28px));
+  max-height: min(420px, calc(100dvh - 120px));
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid var(--gestec-border, #d8e6ef);
+  border-radius: 14px;
+  background: var(--gestec-surface, #fff);
+  color: var(--gestec-text, #18334a);
+  box-shadow: 0 16px 42px rgba(18, 57, 88, .18);
+}
+.ordens-views-dropdown > strong { display: block; padding: 9px 10px 11px; color: var(--gestec-muted, #60758a); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
+.ordens-views-dropdown > p { margin: 6px 10px 12px; color: var(--gestec-muted, #60758a); font-size: 13px; }
+.ordens-views-dropdown > button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; padding: 10px; border: 0; border-radius: 9px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.ordens-views-dropdown > button:hover, .ordens-views-dropdown > button:focus-visible { background: var(--gestec-blue-soft, #eaf9ff); outline: none; }
+.ordens-views-dropdown > button small { color: var(--gestec-muted, #60758a); white-space: nowrap; }
+.ordens-views-dropdown > .ordens-views-dropdown-manage { justify-content: center; margin-top: 7px; border-top: 1px solid var(--gestec-border, #d8e6ef); border-radius: 0 0 8px 8px; color: var(--gestec-primary, #087fbd); font-weight: 700; }

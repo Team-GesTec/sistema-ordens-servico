@@ -2,9 +2,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { calcularDiasUteisRestantes } from "../utils/filtroPrazo";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import OrdensToolbar from "../components/ordens/OrdensToolbar";
+import OrdensToolbar, { type FiltroRapidoOrdem } from "../components/ordens/OrdensToolbar";
 import Pagination from "../components/common/Pagination";
-import usePaginatedList from "../hooks/usePaginatedList";
+import { ordemServicoService, type ResultadoOrdensPaginadas } from "../services/ordemServico";
 import OrdemServicoAtivoModal from "../components/ordens/OrdemServicoAtivoModal";
 import OrdemServicoCard from "../components/ordens/OrdemServicoCard";
 import OrdemServicoDetalhesModal from "../components/ordens/OrdemServicoDetalhesModal";
@@ -15,9 +15,32 @@ import { useOrdens } from "../hooks/useOrdens";
 import { useAnexosOrdem } from "../hooks/useAnexosOrdem";
 
 import type { NivelCriticidade } from "../types/api";
-import { CRITICIDADE_LABELS, FILTRO_ARQUIVADOS, STATUS_LABELS, formatarDataOrdem, parseDataOrdem } from "../utils/ordemServicoUtils";
+import { CRITICIDADE_LABELS, FILTRO_ARQUIVADOS, STATUS_LABELS, formatarDataOrdem, parseDataOrdem, ordemEstaAtrasada } from "../utils/ordemServicoUtils";
 
 type FiltroPrazo = "todos" | "proximos3" | "proximos5" | "proximos7";
+
+function dataLocalISO(data: Date): string {
+    const ano = data.getFullYear();
+    const mes = String(data.getMonth() + 1).padStart(2, "0");
+    const dia = String(data.getDate()).padStart(2, "0");
+    return `${ano}-${mes}-${dia}`;
+}
+
+/** Mantém a mesma contagem de dias úteis usada pelo filtro de prazo da interface. */
+function janelaFiltroPrazo(filtro: FiltroPrazo): { prazoDe?: string; prazoAte?: string } {
+    if (filtro === "todos") return {};
+    const quantidade = filtro === "proximos3" ? 3 : filtro === "proximos5" ? 5 : 7;
+    const inicio = new Date();
+    inicio.setHours(0, 0, 0, 0);
+    const fim = new Date(inicio);
+    let contagem = 0;
+    while (contagem < quantidade) {
+        const dia = fim.getDay();
+        if (dia !== 0 && dia !== 6) contagem += 1;
+        if (contagem < quantidade) fim.setDate(fim.getDate() + 1);
+    }
+    return { prazoDe: dataLocalISO(inicio), prazoAte: dataLocalISO(fim) };
+}
 
 // Quanto maior o peso, maior a prioridade da O.S.
 const PESO_CRITICIDADE: Record<NivelCriticidade, number> = {
@@ -35,14 +58,21 @@ function pesoCriticidade(
 }
 
 function Ordens() {
-    const ordens = useOrdens();
+    const ordens = useOrdens({ carregarListaInicial: false });
     const navigate = useNavigate();
     const anexosOrdem = useAnexosOrdem(
         ordens.detalhesAbertos ? ordens.ordemSelecionada : null,
     );
     const [visualizacao, setVisualizacao] = useState<TipoVisualizacaoOrdens>("tabela");
+    const [paginaApi, setPaginaApi] = useState(1);
+    const [resultadoApi, setResultadoApi] = useState<ResultadoOrdensPaginadas | null>(null);
+    const [buscaApi, setBuscaApi] = useState(ordens.busca);
+    const [carregandoApi, setCarregandoApi] = useState(true);
+    const [erroApi, setErroApi] = useState<string | null>(null);
+    const [kanbanCarregado, setKanbanCarregado] = useState(false);
 
     const [filtroPrazo, setFiltroPrazo] = useState<FiltroPrazo>("todos");
+    const [filtroRapido, setFiltroRapido] = useState<FiltroRapidoOrdem>("todos");
 
     // US#2.11: no Kanban, a última coluna alterna entre concluídas e arquivadas; as demais colunas não mudam.
     const [kanbanMostraArquivadas, setKanbanMostraArquivadas] = useState(false);
@@ -59,56 +89,105 @@ function Ordens() {
         [kanbanComArquivadas, ordens.ordensFiltradas, ordens.arquivadasFiltradas],
     );
 
-    const ordensExibidas = useMemo(() => {
-        const limiteDias =
-            filtroPrazo === "todos"
-                ? null
-                : {
-                    proximos3: 3,
-                    proximos5: 5,
-                    proximos7: 7,
-                }[filtroPrazo];
+    const ordensComFiltroPrazo = useMemo(() => {
+        // A consulta paginada já recebe o filtro de prazo. No Kanban, que precisa
+        // da coleção completa para distribuir cards entre colunas, mantém-se o filtro local.
+        if (visualizacao !== "kanban") return listaBase;
+        const limiteDias = filtroPrazo === "todos" ? null : { proximos3: 3, proximos5: 5, proximos7: 7 }[filtroPrazo];
+        const ordenadas = listaBase
+            .map((ordem) => ({ ordem, dias: calcularDiasUteisRestantes(ordem.data_limite_sla) }))
+            .sort((a, b) => (a.dias ?? Number.POSITIVE_INFINITY) - (b.dias ?? Number.POSITIVE_INFINITY)
+                || pesoCriticidade(b.ordem.criticidade) - pesoCriticidade(a.ordem.criticidade)
+                || a.ordem.id - b.ordem.id);
+        return limiteDias === null
+            ? ordenadas.map((item) => item.ordem)
+            : ordenadas.filter((item) => item.dias !== null && item.dias >= 1 && item.dias <= limiteDias).map((item) => item.ordem);
+    }, [listaBase, filtroPrazo, visualizacao]);
 
-        // Calcula os dias úteis restantes para cada O.S.
-        const resultado = listaBase
-            .map((ordem) => ({
-                ordem,
-                dias: calcularDiasUteisRestantes(ordem.data_limite_sla),
-            }))
-            // Primeiro, prazo mais próximo.
-            // Em empate, maior criticidade.
-            // Persistindo o empate, menor ID.
-            .sort((a, b) => {
-                const diasA = a.dias ?? Number.POSITIVE_INFINITY;
-                const diasB = b.dias ?? Number.POSITIVE_INFINITY;
+    const ordensExibidas = useMemo(() => ordensComFiltroPrazo.filter((ordem) => {
+        // Os mesmos atalhos são aplicados no backend na tabela/cards; repetir a
+        // condição apenas no Kanban preserva a organização do quadro completo.
+        if (visualizacao !== "kanban") return true;
+        if (filtroRapido === "minhas") return ordem.responsavel_id === ordens.usuarioAtualId;
+        if (filtroRapido === "sem_responsavel") return ordem.responsavel_id === null;
+        if (filtroRapido === "atrasadas") return ordemEstaAtrasada(ordem);
+        if (filtroRapido === "alta_criticidade") return pesoCriticidade(ordem.criticidade) >= 3;
+        return true;
+    }), [ordensComFiltroPrazo, filtroRapido, ordens.usuarioAtualId, visualizacao]);
 
-                return (
-                    diasA - diasB ||
-                    pesoCriticidade(b.ordem.criticidade) -
-                    pesoCriticidade(a.ordem.criticidade) ||
-                    a.ordem.id - b.ordem.id
-                );
+    const paginacaoOrdens = {
+        page: paginaApi,
+        totalPages: Math.max(1, resultadoApi?.totalPaginas ?? 1),
+        pageItems: ordensExibidas,
+        setPage: setPaginaApi,
+    };
+
+    useEffect(() => {
+        const timeout = window.setTimeout(() => setBuscaApi(ordens.busca.trim()), 250);
+        return () => window.clearTimeout(timeout);
+    }, [ordens.busca]);
+
+    // A tabela e a visualização em cards usam paginação no PostgreSQL. A coleção
+    // completa só é solicitada explicitamente ao entrar no Kanban.
+    useEffect(() => {
+        if (visualizacao === "kanban") return;
+        let vigente = true;
+        const janela = janelaFiltroPrazo(filtroPrazo);
+        const filtros = {
+            incluirArquivadas: ordens.filtroStatus === FILTRO_ARQUIVADOS,
+            somenteArquivadas: ordens.filtroStatus === FILTRO_ARQUIVADOS,
+            incluirInativas: ordens.mostrarInativas,
+            status: ordens.filtroStatus !== "todos" && ordens.filtroStatus !== FILTRO_ARQUIVADOS
+                ? ordens.filtroStatus : undefined,
+            responsavel: ordens.filtroResponsavelId === "todos" ? undefined : ordens.filtroResponsavelId,
+            busca: buscaApi,
+            atalho: filtroRapido === "todos" ? undefined : filtroRapido,
+            ...janela,
+        };
+        setCarregandoApi(true);
+        setErroApi(null);
+        void ordemServicoService.listarPaginado(paginaApi, 10, filtros)
+            .then((resultado) => {
+                if (!vigente) return;
+                setResultadoApi(resultado);
+                const fonte = ordens.mostrarInativas ? "inativas" : modoArquivados ? "arquivadas" : "ativas";
+                ordens.definirOrdensPaginadas(resultado.dados, fonte);
+                const paginas = Math.max(1, resultado.totalPaginas);
+                if (paginaApi > paginas) setPaginaApi(paginas);
+            })
+            .catch((erro: unknown) => {
+                if (!vigente) return;
+                setErroApi(erro instanceof Error ? erro.message : "Não foi possível carregar as ordens de serviço.");
+            })
+            .finally(() => {
+                if (vigente) setCarregandoApi(false);
             });
+        return () => { vigente = false; };
+    }, [
+        visualizacao,
+        paginaApi,
+        ordens.filtroStatus,
+        ordens.filtroResponsavelId,
+        buscaApi,
+        ordens.mostrarInativas,
+        ordens.versaoLista,
+        filtroPrazo,
+        filtroRapido,
+    ]);
 
-        // "Todos os prazos" mantém todas as O.S.,
-        // inclusive as vencidas e as que não possuem prazo válido.
-        if (limiteDias === null) {
-            return resultado.map((item) => item.ordem);
-        }
-
-        // Os filtros de prazo mostram apenas O.S. com prazo
-        // entre 1 e o limite selecionado, em dias úteis.
-        return resultado
-            .filter(
-                (item) =>
-                    item.dias !== null &&
-                    item.dias >= 1 &&
-                    item.dias <= limiteDias,
-            )
-            .map((item) => item.ordem);
-    }, [listaBase, filtroPrazo]);
-
-    const paginacaoOrdens = usePaginatedList(ordensExibidas, 10);
+    useEffect(() => {
+        if (visualizacao !== "kanban" || kanbanCarregado) return;
+        let vigente = true;
+        void (async () => {
+            await ordens.carregarOrdensCompleta();
+            if (ordens.mostrarInativas) await ordens.carregarOrdensInativasCompleta();
+            if (ordens.filtroStatus === FILTRO_ARQUIVADOS || kanbanMostraArquivadas) {
+                await ordens.carregarOrdensArquivadasCompleta();
+            }
+            if (vigente) setKanbanCarregado(true);
+        })();
+        return () => { vigente = false; };
+    }, [visualizacao, kanbanCarregado]);
 
     const [searchParams] = useSearchParams();
     const idVisualizar = searchParams.get("visualizar");
@@ -129,18 +208,19 @@ function Ordens() {
 
     // US#2.11: no filtro "Arquivados" a fonte é o histórico de O.S. arquivadas, não a listagem ativa.
     const modoArquivados = ordens.filtroStatus === FILTRO_ARQUIVADOS;
-    const fonteAtual = modoArquivados
-        ? ordens.ordensArquivadas
-        : ordens.mostrarInativas ? ordens.ordensInativas : ordens.ordens;
-    const inicioHoje = new Date();
-    inicioHoje.setHours(0, 0, 0, 0);
-    const ordensSlaEmRisco = fonteAtual.filter((item) => {
+    const fonteAtual = visualizacao === "kanban"
+        ? modoArquivados ? ordens.ordensArquivadas : ordens.mostrarInativas ? ordens.ordensInativas : ordens.ordens
+        : ordens.ordens;
+    const resumoAtual = visualizacao === "kanban" ? null : resultadoApi?.resumo ?? null;
+    const totalFonteAtual = resumoAtual?.total ?? fonteAtual.length;
+    const ordensSlaEmRisco = resumoAtual?.slaEmRisco ?? fonteAtual.filter((item) => {
         const prazo = parseDataOrdem(item.data_limite_sla);
-        return item.status !== "concluido" && !item.data_fim && prazo !== null && prazo.getTime() < inicioHoje.getTime();
+        return item.status !== "concluido" && !item.data_fim && prazo !== null && prazo.getTime() < Date.now();
     }).length;
-    const carregamentoAtual = ordens.carregando
+    const carregamentoAtual = carregandoApi || ordens.carregando
         || (ordens.mostrarInativas && ordens.carregandoInativas)
-        || (modoArquivados && ordens.carregandoArquivadas);
+        || (modoArquivados && ordens.carregandoArquivadas)
+        || (visualizacao === "kanban" && !kanbanCarregado);
 
     return (
         <div className="layout">
@@ -160,22 +240,29 @@ function Ordens() {
                             {ordens.mensagem}
                         </div>
                     )}
-                    {ordens.erro && !ordens.formularioAberto && !ordens.detalhesAbertos && (
-                        <div className="projetos-feedback projetos-feedback--error" role="alert">{ordens.erro}</div>
+                    {(erroApi || (ordens.erro && !ordens.formularioAberto && !ordens.detalhesAbertos)) && (
+                        <div className="projetos-feedback projetos-feedback--error" role="alert">{erroApi ?? ordens.erro}</div>
                     )}
 
                     <section className="gestec-kpi-grid" aria-label="Indicadores de ordens de serviço">
-                        <article className="gestec-kpi-card"><span className="gestec-kpi-label">Total de ordens</span><strong>{fonteAtual.length}</strong><small>{modoArquivados ? "Ordens arquivadas" : ordens.mostrarInativas ? "Registros inativos" : "Ordens ativas"}</small><span className="gestec-kpi-icon">▤</span></article>
-                        <article className="gestec-kpi-card"><span className="gestec-kpi-label">Aguardando ação</span><strong>{fonteAtual.filter((item) => item.status === "aguardando").length}</strong><small>Conforme o status informado pela API</small><span className="gestec-kpi-icon gestec-kpi-icon--amber">◷</span></article>
+                        <article className="gestec-kpi-card"><span className="gestec-kpi-label">Total de ordens</span><strong>{totalFonteAtual}</strong><small>{modoArquivados ? "Ordens arquivadas" : ordens.mostrarInativas ? "Registros inativos" : "Ordens ativas"}</small><span className="gestec-kpi-icon">▤</span></article>
+                        <article className="gestec-kpi-card"><span className="gestec-kpi-label">Aguardando ação</span><strong>{resumoAtual?.aguardando ?? fonteAtual.filter((item) => item.status === "aguardando").length}</strong><small>Conforme o status informado pela API</small><span className="gestec-kpi-icon gestec-kpi-icon--amber">◷</span></article>
                         <article className="gestec-kpi-card"><span className="gestec-kpi-label">SLA em risco</span><strong>{ordensSlaEmRisco}</strong><small>Ordens abertas com prazo vencido</small><span className="gestec-kpi-icon gestec-kpi-icon--purple">⚑</span></article>
-                        <article className="gestec-kpi-card"><span className="gestec-kpi-label">Alta criticidade</span><strong>{fonteAtual.filter((item) => item.criticidade === "alto" || item.criticidade === "muito_alto" || item.criticidade === "urgente").length}</strong><small>Alta, muito alta ou urgente</small><span className="gestec-kpi-icon gestec-kpi-icon--purple">⚑</span></article>
+                        <article className="gestec-kpi-card"><span className="gestec-kpi-label">Alta criticidade</span><strong>{resumoAtual?.altaCriticidade ?? fonteAtual.filter((item) => item.criticidade === "alto" || item.criticidade === "muito_alto" || item.criticidade === "urgente").length}</strong><small>Alta, muito alta ou urgente</small><span className="gestec-kpi-icon gestec-kpi-icon--purple">⚑</span></article>
                     </section>
 
                     <OrdensToolbar
                         busca={ordens.busca}
                         onBuscaChange={(valor) => { ordens.setBusca(valor); paginacaoOrdens.setPage(1); }}
                         filtroStatus={ordens.filtroStatus}
-                        onFiltroStatusChange={(valor) => { ordens.setFiltroStatus(valor); paginacaoOrdens.setPage(1); }}
+                        onFiltroStatusChange={(valor) => {
+                            ordens.setFiltroStatus(valor);
+                            if (valor === FILTRO_ARQUIVADOS && ordens.mostrarInativas) {
+                                ordens.setMostrarInativas(false);
+                            }
+                            paginacaoOrdens.setPage(1);
+                            if (visualizacao === "kanban" && valor === FILTRO_ARQUIVADOS) void ordens.carregarOrdensArquivadasCompleta();
+                        }}
                         ordens={fonteAtual}
                         funcionarios={ordens.funcionariosConhecidos}
                         filtroResponsavelId={ordens.filtroResponsavelId}
@@ -185,13 +272,26 @@ function Ordens() {
                         carregandoInativas={ordens.carregandoInativas}
                         filtroPrazo={filtroPrazo}
                         onFiltroPrazoChange={(valor) => { setFiltroPrazo(valor); paginacaoOrdens.setPage(1); }}
+                        usuarioAtualId={ordens.usuarioAtualId}
+                        filtroRapido={filtroRapido}
+                        onFiltroRapidoChange={(valor) => { setFiltroRapido(valor); paginacaoOrdens.setPage(1); }}
+                        onMostrarTodas={() => {
+                            setFiltroRapido("todos");
+                            ordens.setBusca("");
+                            ordens.setFiltroStatus("todos");
+                            ordens.setFiltroResponsavelId("todos");
+                            setFiltroPrazo("todos");
+                            ordens.setMostrarInativas(false);
+                            paginacaoOrdens.setPage(1);
+                        }}
                         onAlternarInativas={() => {
                             paginacaoOrdens.setPage(1);
-                            if (ordens.mostrarInativas) {
-                                ordens.setMostrarInativas(false);
-                            } else {
-                                ordens.setMostrarInativas(true);
-                                void ordens.carregarOrdensInativas();
+                            const habilitar = !ordens.mostrarInativas;
+                            ordens.setMostrarInativas(habilitar);
+                            // Na tabela/cards, o endpoint paginado resolve o histórico no servidor.
+                            // Só carregamos a coleção inteira quando o usuário está no Kanban.
+                            if (visualizacao === "kanban" && habilitar) {
+                                void ordens.carregarOrdensInativasCompleta();
                             }
                         }}
                         visualizacoesSalvas={
@@ -206,6 +306,7 @@ function Ordens() {
                                     paginacaoOrdens.setPage(1);
                                     ordens.setFiltroStatus(salva.status);
                                     ordens.setFiltroResponsavelId(salva.responsavelId);
+                                    setFiltroRapido("todos");
                                     setVisualizacao(salva.visualizacao);
                                     ordens.limparErro();
                                 }}
@@ -216,7 +317,7 @@ function Ordens() {
                     <div className="projetos-list-header ordens-list-header">
                         <div>
                             <h2>{modoArquivados ? "Ordens de serviço arquivadas" : ordens.mostrarInativas ? "Ordens de serviço inativas" : "Ordens de serviço ativas"}</h2>
-                            <p>{ordensExibidas.length} resultado(s)</p>
+                            <p>{visualizacao === "kanban" ? ordensExibidas.length : (resultadoApi?.total ?? ordensExibidas.length)} resultado(s)</p>
                         </div>
                         <div className="ordens-list-header-actions">
                             <div className="ordens-view-switch" role="group" aria-label="Visualização das ordens de serviço">
@@ -241,12 +342,12 @@ function Ordens() {
                         </div>
                     ) : ordensExibidas.length === 0 ? (
                         <div className="projetos-empty">
-                            <strong>{fonteAtual.length === 0
+                            <strong>{totalFonteAtual === 0
                                 ? modoArquivados ? "Nenhuma O.S. arquivada encontrada." : ordens.mostrarInativas ? "Nenhuma O.S. inativa cadastrada" : "Nenhuma O.S. cadastrada"
                                 : filtroPrazo !== "todos"
                                     ? "Nenhuma ordem corresponde ao filtro de prazo selecionado."
                                     : "Nenhuma ordem corresponde à busca e aos filtros selecionados."}</strong>
-                            <p>{fonteAtual.length === 0
+                            <p>{totalFonteAtual === 0
                                 ? modoArquivados ? "As O.S. concluídas há 14 dias ou mais aparecem aqui." : ordens.mostrarInativas ? "Não há registros inativos para exibir." : "Cadastre uma ordem de serviço para começar."
                                 : filtroPrazo !== "todos"
                                     ? "Tente selecionar outro intervalo de prazo para visualizar mais ordens."
@@ -254,7 +355,7 @@ function Ordens() {
                         </div>
                     ) : visualizacao === "tabela" ? (
                         <section className="card table-card gestec-data-card" aria-labelledby="ordens-table-heading">
-                            <div className="gestec-table-heading"><div><h2 id="ordens-table-heading">{modoArquivados ? "Ordens arquivadas" : ordens.mostrarInativas ? "Ordens inativas" : "Ordens de serviço"}</h2><p>Solicitação, responsável, status, prioridade e prazo da O.S.</p></div><span className="gestec-record-count">{ordensExibidas.length} registro(s)</span></div>
+                            <div className="gestec-table-heading"><div><h2 id="ordens-table-heading">{modoArquivados ? "Ordens arquivadas" : ordens.mostrarInativas ? "Ordens inativas" : "Ordens de serviço"}</h2><p>Solicitação, responsável, status, prioridade e prazo da O.S.</p></div><span className="gestec-record-count">{resultadoApi?.total ?? ordensExibidas.length} registro(s)</span></div>
                             <div className="table-scroll gestec-table-scroll"><table className="table gestec-data-table gestec-orders-table">
                                 <thead><tr><th>OS / identificação</th><th>Solicitação</th><th>Responsável</th><th>Status</th><th>Prioridade</th><th>Prazo / SLA</th><th className="gestec-actions-cell">Ativa</th></tr></thead>
                                 <tbody>{paginacaoOrdens.pageItems.map((ordem) => {
@@ -296,7 +397,7 @@ function Ordens() {
                                     </tr>;
                                 })}</tbody>
                             </table></div>
-                            <footer className="gestec-table-footer"><span>Exibindo {paginacaoOrdens.pageItems.length} de {ordensExibidas.length} O.S.</span><span>Dados apresentados conforme o escopo e as permissões da sessão atual.</span></footer>
+                            <footer className="gestec-table-footer"><span>Exibindo {paginacaoOrdens.pageItems.length} de {resultadoApi?.total ?? ordensExibidas.length} O.S.</span><span>Dados apresentados conforme o escopo e as permissões da sessão atual.</span></footer>
                         </section>
                     ) : visualizacao === "kanban" ? (
                         <OrdemServicoKanban
@@ -314,12 +415,12 @@ function Ordens() {
                             arquivadasSelecionadas={modoArquivados || kanbanMostraArquivadas}
                             carregandoArquivadas={ordens.carregandoArquivadas}
                             falhaArquivadas={ordens.falhaArquivadas}
-                            onTentarNovamenteArquivadas={() => void ordens.carregarOrdensArquivadas()}
+                            onTentarNovamenteArquivadas={() => void ordens.carregarOrdensArquivadasCompleta()}
                             onAlternarArquivadas={(arquivadas) => {
                                 paginacaoOrdens.setPage(1);
                                 setKanbanMostraArquivadas(arquivadas);
                                 if (arquivadas && !modoArquivados) {
-                                    void ordens.carregarOrdensArquivadas();
+                                    void ordens.carregarOrdensArquivadasCompleta();
                                 } else if (!arquivadas && modoArquivados) {
                                     ordens.setFiltroStatus("todos");
                                 }
@@ -348,7 +449,7 @@ function Ordens() {
                             <Pagination
                                 page={paginacaoOrdens.page}
                                 totalPages={paginacaoOrdens.totalPages}
-                                totalItems={ordensExibidas.length}
+                                totalItems={resultadoApi?.total ?? ordensExibidas.length}
                                 pageSize={10}
                                 onPageChange={paginacaoOrdens.setPage}
                             />

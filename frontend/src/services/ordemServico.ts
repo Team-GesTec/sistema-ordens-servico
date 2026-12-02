@@ -1,7 +1,42 @@
 import { apiDownload, apiRequest } from "./api";
 import type { OrdemServico, OrdemServicoInput, RegistroHorasInput, RespostaHistoricoOrdemServico } from "../types/api";
 
+export interface ResultadoOrdensPaginadas {
+    dados: OrdemServico[];
+    pagina: number;
+    limite: number;
+    total: number;
+    totalPaginas: number;
+    resumo: { total: number; aguardando: number; slaEmRisco: number; altaCriticidade: number };
+}
+
+export interface FiltrosOrdensPaginadas {
+    incluirArquivadas?: boolean;
+    somenteArquivadas?: boolean;
+    incluirInativas?: boolean;
+    status?: string;
+    responsavel?: number | "sem_responsavel";
+    busca?: string;
+    atalho?: "minhas" | "sem_responsavel" | "atrasadas" | "alta_criticidade";
+    prazoDe?: string;
+    prazoAte?: string;
+}
+
 export const ordemServicoService = {
+    /** Lista ordens com paginação, filtros e metadados calculados no PostgreSQL. */
+    listarPaginado(pagina = 1, limite = 20, filtros: FiltrosOrdensPaginadas = {}): Promise<ResultadoOrdensPaginadas> {
+        const parametros = new URLSearchParams({ pagina: String(pagina), limite: String(limite) });
+        if (filtros.incluirArquivadas) parametros.set("incluir_arquivadas", "true");
+        if (filtros.somenteArquivadas) parametros.set("somente_arquivadas", "true");
+        if (filtros.incluirInativas) parametros.set("incluir_inativas", "true");
+        if (filtros.status) parametros.set("status", filtros.status);
+        if (filtros.responsavel !== undefined) parametros.set("responsavel", String(filtros.responsavel));
+        if (filtros.busca?.trim()) parametros.set("busca", filtros.busca.trim());
+        if (filtros.atalho) parametros.set("atalho", filtros.atalho);
+        if (filtros.prazoDe) parametros.set("prazo_de", filtros.prazoDe);
+        if (filtros.prazoAte) parametros.set("prazo_ate", filtros.prazoAte);
+        return apiRequest<ResultadoOrdensPaginadas>(`/ordens-servico?${parametros.toString()}`);
+    },
     /**
      * GET /ordens-servico — o backend não lê filtros de prazo; eles são aplicados no cliente.
      * Por padrão não traz as O.S. arquivadas (US#2.11); Relatórios, Home e Auditoria pedem

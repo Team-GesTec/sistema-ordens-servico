@@ -58,6 +58,7 @@ import { serviceAuditoria } from './serviceAuditoria';
 import { calcularEstadoSla, type EstadoSla } from '../utils/estadoSla';
 import { serviceSla } from './serviceSla';
 import { serviceNotificacao } from './serviceNotificacao';
+import { serviceEscopoOrdemServico, type UsuarioEscopo } from './serviceEscopoOrdemServico';
 import type { DadosRegistroAuditoria } from '../models/modelAuditoria';
 import { bloquearOrdemServico, bloquearProjetosRelacionados, validarProjetoDaOrdem } from '../utils/projetoOsInvariant';
 import type { PerfilFuncionario, Funcionario } from '../models/modelFuncionario';
@@ -66,6 +67,7 @@ import {
     type DadosAtualizacaoOrdemServico,
     type DadosAlteracaoStatus,
     type OrdemServico,
+    type StatusOrdemServico,
     STATUS_ORDEM,
     STATUS_PADRAO,
     DIAS_PARA_ARQUIVAMENTO,
@@ -161,21 +163,122 @@ export class ServiceOrdemServico {
     }
 
     /** Lista as O.S. ativas com o estado do SLA. As arquivadas só vêm com incluirArquivadas. */
-    async listar(opcoes: { incluirArquivadas?: boolean } = {}): Promise<OrdemServicoComSla[]> {
+    async listar(
+        opcoes: { incluirArquivadas?: boolean } = {},
+        usuario?: UsuarioEscopo,
+    ): Promise<OrdemServicoComSla[]> {
         const ordens = await this.repositorio.listar();
-        const visiveis = ordens.filter(
-            (ordem) => ordem.ativo && (opcoes.incluirArquivadas || !ordem.arquivada_em),
+        const visiveis = ordens.filter((ordem) =>
+            ordem.ativo &&
+            (opcoes.incluirArquivadas || !ordem.arquivada_em) &&
+            (!usuario || serviceEscopoOrdemServico.podeVer(usuario, ordem)),
         );
         const agora = new Date();
         return visiveis.map((ordem) => comEstadoSla(ordem, agora));
     }
 
-    /** Lista as O.S. arquivadas com o estado do SLA. */
-    async listarArquivadas(): Promise<OrdemServicoComSla[]> {
+    /** Listagem paginada pela API; aplica escopo, filtros e contagens no PostgreSQL. */
+    async listarPaginado(
+        pagina: number,
+        limite: number,
+        usuario: UsuarioEscopo,
+        opcoes: {
+            incluirArquivadas?: boolean;
+            somenteArquivadas?: boolean;
+            incluirInativas?: boolean;
+            status?: string;
+            responsavel?: string;
+            busca?: string;
+            atalho?: string;
+            prazoDe?: string;
+            prazoAte?: string;
+        } = {},
+    ) {
+        if (!Number.isInteger(pagina) || pagina < 1 || !Number.isInteger(limite) || limite < 1 || limite > 100) {
+            throw AppError.requisicaoInvalida('pagina deve ser maior que zero e limite deve estar entre 1 e 100.');
+        }
+        if (opcoes.incluirInativas && usuario.tipo !== 'gestor') {
+            throw AppError.acessoNegado('Apenas gestores podem consultar ordens inativas.');
+        }
+        if (opcoes.incluirInativas && opcoes.somenteArquivadas) {
+            throw AppError.requisicaoInvalida('Ordens inativas e ordens arquivadas devem ser consultadas separadamente.');
+        }
+        if (opcoes.somenteArquivadas && !opcoes.incluirArquivadas) {
+            throw AppError.requisicaoInvalida('somente_arquivadas exige incluir_arquivadas=true.');
+        }
+
+        const status = opcoes.status?.trim();
+        if (status && !STATUS_ORDEM.includes(status as (typeof STATUS_ORDEM)[number])) {
+            throw AppError.requisicaoInvalida('status não corresponde a um status de O.S. válido.');
+        }
+        const responsavel = opcoes.responsavel?.trim();
+        let responsavelId: number | 'sem_responsavel' | undefined;
+        if (responsavel === 'sem_responsavel') responsavelId = 'sem_responsavel';
+        else if (responsavel) {
+            responsavelId = Number(responsavel);
+            if (!Number.isSafeInteger(responsavelId) || responsavelId <= 0) {
+                throw AppError.requisicaoInvalida('responsavel deve ser um ID positivo ou sem_responsavel.');
+            }
+        }
+
+        const atalhosValidos = ['minhas', 'sem_responsavel', 'atrasadas', 'alta_criticidade'];
+        const atalho = opcoes.atalho?.trim();
+        if (atalho && !atalhosValidos.includes(atalho)) {
+            throw AppError.requisicaoInvalida('atalho não é válido.');
+        }
+        const busca = opcoes.busca?.trim();
+        if (busca && busca.length > 120) {
+            throw AppError.requisicaoInvalida('busca deve possuir no máximo 120 caracteres.');
+        }
+
+        const lerDataFiltro = (valor: string | undefined, campo: string): Date | undefined => {
+            if (!valor) return undefined;
+            const correspondencia = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor);
+            if (!correspondencia) throw AppError.requisicaoInvalida(`${campo} deve utilizar o formato AAAA-MM-DD.`);
+            const [, anoTexto, mesTexto, diaTexto] = correspondencia;
+            const data = new Date(Number(anoTexto), Number(mesTexto) - 1, Number(diaTexto));
+            if (data.getFullYear() !== Number(anoTexto) || data.getMonth() !== Number(mesTexto) - 1 || data.getDate() !== Number(diaTexto)) {
+                throw AppError.requisicaoInvalida(`${campo} não contém uma data válida.`);
+            }
+            return data;
+        };
+        const prazoDe = lerDataFiltro(opcoes.prazoDe, 'prazo_de');
+        const prazoAte = lerDataFiltro(opcoes.prazoAte, 'prazo_ate');
+        if (prazoDe && prazoAte && prazoDe > prazoAte) {
+            throw AppError.requisicaoInvalida('prazo_de não pode ser posterior a prazo_ate.');
+        }
+        const prazoAteExclusivo = prazoAte ? new Date(prazoAte) : undefined;
+        prazoAteExclusivo?.setDate(prazoAteExclusivo.getDate() + 1);
+
+        const resultado = await this.repositorio.listarPaginado(pagina, limite, usuario, {
+            ...(opcoes.incluirArquivadas !== undefined ? { incluirArquivadas: opcoes.incluirArquivadas } : {}),
+            ...(opcoes.somenteArquivadas !== undefined ? { somenteArquivadas: opcoes.somenteArquivadas } : {}),
+            ...(opcoes.incluirInativas !== undefined ? { incluirInativas: opcoes.incluirInativas } : {}),
+            ...(status ? { status: status as StatusOrdemServico } : {}),
+            ...(responsavelId !== undefined ? { responsavelId } : {}),
+            ...(busca ? { busca } : {}),
+            ...(atalho ? { atalho: atalho as 'minhas' | 'sem_responsavel' | 'atrasadas' | 'alta_criticidade' } : {}),
+            ...(prazoDe ? { prazoDe } : {}),
+            ...(prazoAteExclusivo ? { prazoAteExclusivo } : {}),
+        });
+        const agora = new Date();
+        return {
+            dados: resultado.dados.map((ordem) => comEstadoSla(ordem, agora)),
+            pagina,
+            limite,
+            total: resultado.total,
+            totalPaginas: Math.ceil(resultado.total / limite),
+            resumo: resultado.resumo,
+        };
+    }
+
+    /** Lista as O.S. arquivadas com o estado do SLA, respeitando o usuário quando informado. */
+    async listarArquivadas(usuario?: UsuarioEscopo): Promise<OrdemServicoComSla[]> {
         const ordens = await this.repositorio.listar();
         const agora = new Date();
         return ordens
-            .filter((ordem) => ordem.ativo && ordem.arquivada_em)
+            .filter((ordem) => ordem.ativo && Boolean(ordem.arquivada_em) &&
+                (!usuario || serviceEscopoOrdemServico.podeVer(usuario, ordem)))
             .map((ordem) => comEstadoSla(ordem, agora));
     }
 
@@ -195,10 +298,13 @@ export class ServiceOrdemServico {
     /** Busca uma O.S. pelo id, com o estado do SLA.
      * @throws AppError 404 se não existir.
      */
-    async buscarPorId(id: number): Promise<OrdemServicoComSla> {
+    async buscarPorId(id: number, usuario?: UsuarioEscopo): Promise<OrdemServicoComSla> {
         const ordem = await this.repositorio.buscarPorId(id);
         if (!ordem) {
             throw AppError.naoEncontrado('OS não encontrada');
+        }
+        if (usuario) {
+            serviceEscopoOrdemServico.exigirVisibilidade(usuario, ordem);
         }
         return comEstadoSla(ordem, new Date());
     }

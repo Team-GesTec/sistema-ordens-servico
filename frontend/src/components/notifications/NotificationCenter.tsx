@@ -58,16 +58,34 @@ export default function NotificationCenter() {
     const [filter, setFilter] = useState<FiltroNotificacao>("todas");
     const [category, setCategory] = useState<CategoriaNotificacao | "Todas">("Todas");
     const [search, setSearch] = useState("");
+    const [searchApplied, setSearchApplied] = useState("");
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
     const [loading, setLoading] = useState(false);
+    const [loadError, setLoadError] = useState<string | null>(null);
     const knownIds = useRef<Set<string>>(new Set());
     const monitorStarted = useRef(false);
+    const triggerRef = useRef<HTMLButtonElement>(null);
+    const panelRef = useRef<HTMLElement>(null);
+
+    useEffect(() => {
+        const timeout = window.setTimeout(() => {
+            setSearchApplied(search.trim());
+            setPage(1);
+        }, 250);
+        return () => window.clearTimeout(timeout);
+    }, [search]);
 
     const load = useCallback(async () => {
         try {
             const [result, count, recentUnread] = await Promise.all([
-                notificacaoService.listar(page, 30, filter === "todas" ? undefined : filter === "nao_lidas"),
+                notificacaoService.listar(
+                    page,
+                    30,
+                    filter === "todas" ? undefined : filter === "lidas",
+                    searchApplied,
+                    category === "Todas" ? undefined : category,
+                ),
                 notificacaoService.contarNaoLidas(),
                 notificacaoService.listar(1, 30, false),
             ]);
@@ -92,10 +110,13 @@ export default function NotificationCenter() {
             setItems(result.dados);
             setTotalPages(Math.max(1, result.totalPaginas));
             setUnreadCount(count.total);
+            setLoadError(null);
         } catch (error) {
+            const message = error instanceof Error ? error.message : "Não foi possível carregar as notificações.";
+            setLoadError(message);
             console.error("Não foi possível carregar as notificações:", error);
         }
-    }, [page, filter]);
+    }, [page, filter, searchApplied, category]);
 
     useEffect(() => {
         void load();
@@ -104,28 +125,65 @@ export default function NotificationCenter() {
     }, [load]);
 
     useEffect(() => {
+        if (page > totalPages) setPage(totalPages);
+    }, [page, totalPages]);
+
+    useEffect(() => {
         if (!open) return;
+        const overflowAnterior = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        const frame = window.requestAnimationFrame(() => {
+            document.querySelector<HTMLElement>(".gestec-notification-panel button")?.focus();
+        });
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === "Escape") setOpen(false);
+            if (event.key === "Escape") {
+                setOpen(false);
+                return;
+            }
+            if (event.key !== "Tab" || !panelRef.current) return;
+            const focusable = Array.from(panelRef.current.querySelectorAll<HTMLElement>(
+                'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+            )).filter((element) => !element.hidden && element.getAttribute("aria-hidden") !== "true");
+            if (focusable.length === 0) {
+                event.preventDefault();
+                panelRef.current.focus();
+                return;
+            }
+            const primeiro = focusable[0]!;
+            const ultimo = focusable[focusable.length - 1]!;
+            if (event.shiftKey && document.activeElement === primeiro) {
+                event.preventDefault();
+                ultimo.focus();
+            } else if (!event.shiftKey && document.activeElement === ultimo) {
+                event.preventDefault();
+                primeiro.focus();
+            }
+        };
+        const closeForOtherOverlay = (event: Event) => {
+            if ((event as CustomEvent<string>).detail !== "notifications") setOpen(false);
         };
         window.addEventListener("keydown", handleKeyDown);
-        return () => window.removeEventListener("keydown", handleKeyDown);
+        window.addEventListener("sgos:overlay-open", closeForOtherOverlay);
+        return () => {
+            window.cancelAnimationFrame(frame);
+            document.body.style.overflow = overflowAnterior;
+            window.removeEventListener("keydown", handleKeyDown);
+            window.removeEventListener("sgos:overlay-open", closeForOtherOverlay);
+            triggerRef.current?.focus();
+        };
     }, [open]);
 
-    // Busca e categoria filtram apenas a página carregada (o backend não recebe esses filtros).
-    const filteredItems = useMemo(() => {
-        const query = search.trim().toLocaleLowerCase("pt-BR");
-        return items.filter((item) => {
-            const itemCategory = categoriaNotificacao(item.tipo);
-            const matchesCategory = category === "Todas" || itemCategory === category;
-            const matchesSearch =
-                !query ||
-                `${item.titulo} ${item.mensagem} ${itemCategory} OS ${item.os_id}`
-                    .toLocaleLowerCase("pt-BR")
-                    .includes(query);
-            return matchesCategory && matchesSearch;
-        });
-    }, [items, category, search]);
+    const togglePanel = () => {
+        if (open) {
+            setOpen(false);
+            return;
+        }
+        window.dispatchEvent(new CustomEvent("sgos:overlay-open", { detail: "notifications" }));
+        setOpen(true);
+    };
+
+    // Pesquisa, categoria, leitura e paginação são aplicadas no backend antes do LIMIT.
+    const filteredItems = useMemo(() => items, [items]);
 
     const changeFilter = (value: FiltroNotificacao) => {
         setFilter(value);
@@ -136,7 +194,14 @@ export default function NotificationCenter() {
         setLoading(true);
         try {
             await notificacaoService.marcarUmaComoLida(id);
+            publishToast({ title: "Notificação atualizada", message: "A notificação foi marcada como lida.", variant: "success" });
             await load();
+        } catch (error) {
+            publishToast({
+                title: "Não foi possível atualizar a notificação",
+                message: error instanceof Error ? error.message : "Tente novamente.",
+                variant: "error",
+            });
         } finally {
             setLoading(false);
         }
@@ -146,7 +211,14 @@ export default function NotificationCenter() {
         setLoading(true);
         try {
             await notificacaoService.marcarTodasComoLidas();
+            publishToast({ title: "Notificações atualizadas", message: "Todas as notificações foram marcadas como lidas.", variant: "success" });
             await load();
+        } catch (error) {
+            publishToast({
+                title: "Não foi possível atualizar as notificações",
+                message: error instanceof Error ? error.message : "Tente novamente.",
+                variant: "error",
+            });
         } finally {
             setLoading(false);
         }
@@ -156,7 +228,7 @@ export default function NotificationCenter() {
         <div className="gestec-notification-center">
             {open && <button type="button" className="gestec-notification-backdrop" aria-label="Fechar notificações" onClick={() => setOpen(false)} />}
             {open && (
-                <section className="gestec-notification-panel" role="dialog" aria-modal="false" aria-labelledby="gestec-notification-title">
+                <section ref={panelRef} tabIndex={-1} className="gestec-notification-panel" role="dialog" aria-modal="true" aria-labelledby="gestec-notification-title">
                     <header className="gestec-notification-header">
                         <div>
                             <span className="gestec-notification-eyebrow">CENTRAL DE ATIVIDADES</span>
@@ -174,7 +246,7 @@ export default function NotificationCenter() {
                         <select
                             className="select-notification"
                             value={category}
-                            onChange={(event) => setCategory(event.target.value as CategoriaNotificacao | "Todas")}
+                            onChange={(event) => { setCategory(event.target.value as CategoriaNotificacao | "Todas"); setPage(1); }}
                             aria-label="Filtrar por categoria"
                         >
                             <option value="Todas">Todas as categorias</option>
@@ -189,7 +261,13 @@ export default function NotificationCenter() {
                     </nav>
 
                     <div className="gestec-notification-list">
-                        {filteredItems.length === 0 ? (
+                        {loadError ? (
+                            <div className="gestec-notification-empty" role="alert">
+                                <strong>Não foi possível carregar as notificações.</strong>
+                                <p>{loadError}</p>
+                                <button type="button" onClick={() => void load()}>Tentar novamente</button>
+                            </div>
+                        ) : filteredItems.length === 0 ? (
                             <div className="gestec-notification-empty">
                                 <span><BellIcon /></span>
                                 <strong>Nenhuma notificação encontrada</strong>
@@ -230,7 +308,8 @@ export default function NotificationCenter() {
             <button
                 type="button"
                 className={`gestec-notification-fab${open ? " is-open" : ""}`}
-                onClick={() => setOpen((current) => !current)}
+                ref={triggerRef}
+                onClick={togglePanel}
                 aria-label={open ? "Fechar notificações" : `Abrir notificações, ${unreadCount} não lidas`}
                 aria-expanded={open}
             >

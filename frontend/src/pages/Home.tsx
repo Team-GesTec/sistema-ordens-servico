@@ -9,6 +9,7 @@ import {
     Legend,
     BarChart,
     Bar,
+    LabelList,
     XAxis,
     YAxis,
     CartesianGrid,
@@ -399,6 +400,7 @@ function Dashboard() {
                                                     fill={item.cor}
                                                 />
                                             ))}
+                                        <LabelList dataKey="quantidade" position="inside" fill="#ffffff" fontSize={12} />
                                     </Pie>
                                     <Tooltip />
                                     <Legend />
@@ -461,6 +463,7 @@ function Dashboard() {
                                             fill={item.cor}
                                         />
                                     ))}
+                                    <LabelList dataKey="quantidade" position="top" fill="currentColor" fontSize={11} />
                                 </Bar>
                             </BarChart>
                         </ResponsiveContainer>
@@ -527,7 +530,9 @@ function Dashboard() {
                                             fill="#1689ca"
                                             radius={[0, 7, 7, 0]}
                                             barSize={22}
-                                        />
+                                        >
+                                            <LabelList dataKey="quantidade" position="right" fill="currentColor" fontSize={11} />
+                                        </Bar>
                                     </BarChart>
                                 </ResponsiveContainer>
                             </div>
@@ -566,7 +571,9 @@ function Dashboard() {
                                             <XAxis type="number" tickFormatter={(valor: number) => `${valor}h`} axisLine={false} tickLine={false} />
                                             <YAxis type="category" dataKey="nome" width={125} tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
                                             <Tooltip formatter={(valor) => [`${Number(valor).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} h`, "Tempo registrado"]} />
-                                            <Bar dataKey="total_horas" name="Horas registradas" fill="#1689ca" radius={[0, 7, 7, 0]} barSize={20} />
+                                            <Bar dataKey="total_horas" name="Horas registradas" fill="#1689ca" radius={[0, 7, 7, 0]} barSize={20}>
+                                                <LabelList dataKey="total_horas" position="right" formatter={(value) => `${Number(value).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}h`} fill="currentColor" fontSize={11} />
+                                            </Bar>
                                         </BarChart>
                                     </ResponsiveContainer>
                                 </div>
@@ -598,7 +605,9 @@ function Dashboard() {
                                             <XAxis type="number" tickFormatter={(valor: number) => `${valor}h`} axisLine={false} tickLine={false} />
                                             <YAxis type="category" dataKey="nome" width={145} tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
                                             <Tooltip formatter={(valor) => [`${Number(valor).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} h`, "Tempo registrado"]} />
-                                            <Bar dataKey="total_horas" name="Horas registradas" fill="#8257d5" radius={[0, 7, 7, 0]} barSize={20} />
+                                            <Bar dataKey="total_horas" name="Horas registradas" fill="#8257d5" radius={[0, 7, 7, 0]} barSize={20}>
+                                                <LabelList dataKey="total_horas" position="right" formatter={(value) => `${Number(value).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}h`} fill="currentColor" fontSize={11} />
+                                            </Bar>
                                         </BarChart>
                                     </ResponsiveContainer>
                                 </div>
@@ -674,6 +683,7 @@ function Dashboard() {
                                                 fill={item.cor}
                                             />
                                         ))}
+                                        <LabelList dataKey="quantidade" position="top" fill="currentColor" fontSize={11} />
                                     </Bar>
                                 </BarChart>
                             </ResponsiveContainer>

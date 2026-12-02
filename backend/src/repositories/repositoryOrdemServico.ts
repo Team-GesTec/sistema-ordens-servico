@@ -21,8 +21,10 @@ import type {
     DadosCriacaoOrdemServico,
     DadosAtualizacaoOrdemServico,
     DadosAlteracaoStatus,
+    StatusOrdemServico,
 } from '../models/modelOrdemServico';
 import { AppError } from '../errors/AppError';
+import type { UsuarioEscopo } from '../services/serviceEscopoOrdemServico';
 
 /** Mensagem para quando algum registro aponta para um id inexistente. */
 const REFERENCIA_INVALIDA = 'cliente_id, departamento_id, solicitante_id, projeto_id ou anterior_id não corresponde a um registro existente';
@@ -43,6 +45,162 @@ interface DadosSlaManual {
 
 export class RepositoryOrdemServico {
     constructor(private readonly banco: Pick<typeof prisma, '$transaction'> = prisma) {}
+
+    /**
+     * Paginação real no PostgreSQL. A consulta aplica o escopo do usuário antes
+     * de contar e buscar os registros, sem carregar a coleção inteira no frontend.
+     */
+    async listarPaginado(
+        pagina: number,
+        limite: number,
+        usuario: UsuarioEscopo,
+        filtros: {
+            incluirArquivadas?: boolean;
+            somenteArquivadas?: boolean;
+            incluirInativas?: boolean;
+            status?: StatusOrdemServico;
+            responsavelId?: number | 'sem_responsavel';
+            busca?: string;
+            atalho?: 'minhas' | 'sem_responsavel' | 'atrasadas' | 'alta_criticidade';
+            prazoDe?: Date;
+            prazoAteExclusivo?: Date;
+        } = {},
+    ): Promise<{
+        dados: OrdemServico[];
+        total: number;
+        resumo: { total: number; aguardando: number; slaEmRisco: number; altaCriticidade: number };
+    }> {
+        const baseWhere: Prisma.ordens_servicoWhereInput = {
+            ativo: filtros.incluirInativas ? false : true,
+            ...(filtros.somenteArquivadas
+                ? { arquivada_em: { not: null } }
+                : filtros.incluirArquivadas ? {} : { arquivada_em: null }),
+            ...(usuario.tipo === 'gestor'
+                ? {}
+                : usuario.tipo === 'analista'
+                    ? { departamento_id: usuario.departamento_id }
+                    : {
+                        OR: [
+                            { responsavel_id: usuario.id },
+                            { responsavel_id: null, departamento_id: usuario.departamento_id },
+                        ],
+                    }),
+        };
+
+        const clausulas: Prisma.ordens_servicoWhereInput[] = [];
+        if (filtros.status) clausulas.push({ status: filtros.status });
+        if (filtros.responsavelId === 'sem_responsavel') clausulas.push({ responsavel_id: null });
+        else if (typeof filtros.responsavelId === 'number') clausulas.push({ responsavel_id: filtros.responsavelId });
+
+        if (filtros.busca) {
+            const termo = filtros.busca.trim();
+            const normalizado = termo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+            const id = termo.match(/^#?(\d+)$/);
+            const statusBusca: Record<string, StatusOrdemServico> = {
+                'em andamento': 'em_andamento',
+                aguardando: 'aguardando',
+                'validacao de testes': 'validacao_testes',
+                bloqueado: 'bloqueado',
+                concluido: 'concluido',
+            };
+            const tipoBusca = normalizado === 'instalacao' || normalizado === 'manutencao'
+                ? normalizado
+                : undefined;
+            const criticidadeBusca: Record<string, 'baixo' | 'medio' | 'alto' | 'muito_alto' | 'urgente'> = {
+                baixo: 'baixo',
+                medio: 'medio',
+                alto: 'alto',
+                'muito alto': 'muito_alto',
+                urgente: 'urgente',
+            };
+            clausulas.push({
+                OR: [
+                    { titulo: { contains: termo, mode: 'insensitive' } },
+                    { descricao: { contains: termo, mode: 'insensitive' } },
+                    { clientes: { is: { OR: [
+                        { nome: { contains: termo, mode: 'insensitive' } },
+                        { razao_social: { contains: termo, mode: 'insensitive' } },
+                    ] } } },
+                    { departamentos: { is: { nome: { contains: termo, mode: 'insensitive' } } } },
+                    { projetos: { is: { nome: { contains: termo, mode: 'insensitive' } } } },
+                    { funcionarios_ordens_servico_responsavel_idTofuncionarios: { is: {
+                        OR: [
+                            { nome: { contains: termo, mode: 'insensitive' } },
+                            { usuario: { contains: termo, mode: 'insensitive' } },
+                        ],
+                    } } },
+                    ...(statusBusca[normalizado] ? [{ status: statusBusca[normalizado] }] : []),
+                    ...(tipoBusca ? [{ tipo: tipoBusca }] : []),
+                    ...(criticidadeBusca[normalizado] ? [{ criticidade: criticidadeBusca[normalizado] }] : []),
+                    ...(id ? [
+                        { id: Number(id[1]) },
+                        { cliente_id: Number(id[1]) },
+                        { departamento_id: Number(id[1]) },
+                        { projeto_id: Number(id[1]) },
+                        { responsavel_id: Number(id[1]) },
+                    ] : []),
+                ],
+            });
+        }
+
+        if (filtros.prazoDe || filtros.prazoAteExclusivo) {
+            clausulas.push({
+                data_limite_sla: {
+                    ...(filtros.prazoDe ? { gte: filtros.prazoDe } : {}),
+                    ...(filtros.prazoAteExclusivo ? { lt: filtros.prazoAteExclusivo } : {}),
+                },
+            });
+        }
+
+        if (filtros.atalho === 'minhas') clausulas.push({ responsavel_id: usuario.id });
+        if (filtros.atalho === 'sem_responsavel') clausulas.push({ responsavel_id: null });
+        if (filtros.atalho === 'atrasadas') {
+            clausulas.push({
+                status: { not: 'concluido' },
+                data_fim: null,
+                data_limite_sla: { lt: new Date() },
+            });
+        }
+        if (filtros.atalho === 'alta_criticidade') {
+            clausulas.push({ criticidade: { in: ['alto', 'muito_alto', 'urgente'] } });
+        }
+
+        const where: Prisma.ordens_servicoWhereInput = {
+            ...baseWhere,
+            ...(clausulas.length ? { AND: clausulas } : {}),
+        };
+        const agora = new Date();
+        const [dados, total, totalBase, aguardando, slaEmRisco, altaCriticidade] = await Promise.all([
+            prisma.ordens_servico.findMany({
+                where,
+                skip: (pagina - 1) * limite,
+                take: limite,
+                orderBy: [
+                    { data_limite_sla: { sort: 'asc', nulls: 'last' } },
+                    { criticidade: 'desc' },
+                    { id: 'asc' },
+                ],
+            }),
+            prisma.ordens_servico.count({ where }),
+            prisma.ordens_servico.count({ where: baseWhere }),
+            prisma.ordens_servico.count({ where: { ...baseWhere, status: 'aguardando' } }),
+            prisma.ordens_servico.count({ where: {
+                ...baseWhere,
+                status: { not: 'concluido' },
+                data_fim: null,
+                data_limite_sla: { lt: agora },
+            } }),
+            prisma.ordens_servico.count({ where: {
+                ...baseWhere,
+                criticidade: { in: ['alto', 'muito_alto', 'urgente'] },
+            } }),
+        ]);
+        return {
+            dados,
+            total,
+            resumo: { total: totalBase, aguardando, slaEmRisco, altaCriticidade },
+        };
+    }
 
     /** Lista todas as OS (cache → banco), mais recentes primeiro. */
     async listar(): Promise<OrdemServico[]> {

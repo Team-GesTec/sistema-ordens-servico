@@ -41,6 +41,10 @@ export class ServiceEscopoOrdemServico {
         if (usuario.tipo === 'gestor') {
             return true;
         }
+        // O manual e o serviço de comentários definem consulta do Analista por departamento.
+        if (usuario.tipo === 'analista') {
+            return ordem.departamento_id === usuario.departamento_id;
+        }
         return ordem.ativo && (this.ehMinha(usuario, ordem) || this.ehNaoAtribuidaDoDepartamento(usuario, ordem));
     }
 

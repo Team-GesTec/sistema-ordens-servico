@@ -64,7 +64,26 @@ function OrdemServicoCard({
         modoKanban && ordem.ativo && opcoesStatusMovimentacao.length > 0 && Boolean(onMoverStatus);
 
     return (
-        <article className={`projeto-card ordem-card ordem-card--${criticidade}`}>
+        <article
+            className={`projeto-card ordem-card ordem-card--${criticidade}${podeMoverNesteQuadro ? " ordem-card--arrastavel" : ""}`}
+            draggable={podeMoverNesteQuadro && !bloqueado}
+            onClick={(event) => {
+                const alvo = event.target as HTMLElement;
+                if (alvo.closest("a, input, select, textarea, button:not(.ordem-card-main)") || alvo.closest(".ordem-kanban-mover")) return;
+                if (!alvo.closest(".ordem-card-main")) onAbrir(ordem);
+            }}
+            onDragStart={(event) => {
+                const alvo = event.target as HTMLElement;
+                if (alvo.closest("a, input, select, textarea, button:not(.ordem-card-main):not(.ordem-kanban-drag-handle)")) {
+                    event.preventDefault();
+                    return;
+                }
+                event.dataTransfer.setData("text/plain", String(ordem.id));
+                event.dataTransfer.effectAllowed = "move";
+                onInicioArrasto?.(ordem);
+            }}
+            onDragEnd={() => onFimArrasto?.()}
+        >
             <button
                 type="button"
                 className="ordem-card-main"

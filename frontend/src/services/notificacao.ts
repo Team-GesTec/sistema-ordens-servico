@@ -2,9 +2,18 @@ import { apiRequest } from "./api";
 import type { ResultadoNotificacoes } from "../types/notificacao";
 
 export const notificacaoService = {
-    listar(pagina = 1, limite = 30, lida?: boolean): Promise<ResultadoNotificacoes> {
-        const filtro = lida === undefined ? "" : `&lida=${lida}`;
-        return apiRequest<ResultadoNotificacoes>(`/notificacoes?pagina=${pagina}&limite=${limite}${filtro}`);
+    listar(
+        pagina = 1,
+        limite = 30,
+        lida?: boolean,
+        busca?: string,
+        categoria?: "SLA" | "Status da OS" | "Responsável" | "Departamento",
+    ): Promise<ResultadoNotificacoes> {
+        const parametros = new URLSearchParams({ pagina: String(pagina), limite: String(limite) });
+        if (lida !== undefined) parametros.set("lida", String(lida));
+        if (busca?.trim()) parametros.set("busca", busca.trim());
+        if (categoria) parametros.set("categoria", categoria);
+        return apiRequest<ResultadoNotificacoes>(`/notificacoes?${parametros.toString()}`);
     },
     contarNaoLidas(): Promise<{ total: number }> {
         return apiRequest<{ total: number }>("/notificacoes/nao-lidas/contagem");

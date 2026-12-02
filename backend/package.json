@@ -1,7 +1,7 @@
 {
   "name": "sgos-backend",
   "private": true,
-  "description": "API do SGOS (GesTec / ALTAVE) — Express 5 + Prisma 7 + PostgreSQL",
+  "description": "API do SGOS (GesTec / ALTAVE) \u2014 Express 5 + Prisma 7 + PostgreSQL",
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.0",
     "@prisma/client": "^7.10.0",
@@ -43,7 +43,8 @@
     "db:seed": "prisma db seed",
     "lint:openapi": "node scripts/lint-openapi.cjs",
     "test:openapi": "node tests/openapi-coverage.cjs",
-    "check:docs": "npm run lint:openapi && npm run test:openapi"
+    "check:docs": "npm run lint:openapi && npm run test:openapi",
+    "test:unit": "node --import tsx --test tests/serviceEscopoOrdemServico.test.ts"
   },
   "engines": {
     "node": ">=22"

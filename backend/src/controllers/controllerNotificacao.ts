@@ -22,7 +22,9 @@ export class ControllerNotificacao {
             throw AppError.requisicaoInvalida('lida deve ser true ou false.');
         }
         const lida = valorLida === undefined ? undefined : valorLida === 'true';
-        const resultado = await serviceNotificacao.listarDoFuncionario(usuario.id, pagina, limite, lida);
+        const busca = typeof req.query.busca === 'string' ? req.query.busca : undefined;
+        const categoria = typeof req.query.categoria === 'string' ? req.query.categoria : undefined;
+        const resultado = await serviceNotificacao.listarDoFuncionario(usuario.id, pagina, limite, lida, busca, categoria);
         return resp.status(200).json(resultado);
     }
 

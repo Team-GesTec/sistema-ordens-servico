@@ -507,3 +507,55 @@
 .gestec-notification-item-title:focus-visible { outline: 2px solid #168ed0; outline-offset: 2px; border-radius: 3px; }
 .gestec-app.dark-mode .gestec-notification-item-title { color: #eaf5fc; }
 .gestec-app.dark-mode .gestec-notification-item-title:hover { color: #8dd7ff; }
+
+
+/* SGOS: painel de notificações lateral, conforme referência aprovada. */
+.gestec-notification-center {
+    inset: 0;
+    z-index: 2600;
+}
+.gestec-notification-backdrop {
+    z-index: 0;
+    background: rgba(8, 23, 40, .38);
+    backdrop-filter: blur(2px);
+}
+.gestec-notification-panel {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(520px, 100vw);
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 20px 0 0 20px;
+    transform-origin: right center;
+    animation: gestec-notification-side-enter .18s ease-out both;
+}
+@keyframes gestec-notification-side-enter {
+    from { opacity: 0; transform: translateX(14px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+.gestec-notification-fab.is-open {
+    visibility: hidden;
+    pointer-events: none;
+}
+.gestec-notification-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.gestec-notification-panel :focus-visible {
+    outline-offset: 2px;
+}
+@media (max-width: 560px) {
+    .gestec-notification-panel {
+        width: 100vw;
+        border-radius: 0;
+    }
+    .gestec-notification-header {
+        padding-top: max(18px, env(safe-area-inset-top));
+    }
+    .gestec-notification-footer {
+        padding-bottom: max(16px, env(safe-area-inset-bottom));
+    }
+}

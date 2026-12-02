@@ -38,8 +38,14 @@ function mensagemErro(error: unknown, fallback: string): string {
     return error instanceof ApiError ? error.message : fallback;
 }
 
-export function useOrdens() {
+interface OpcoesUseOrdens {
+    /** Evita buscar a coleção inteira quando a página usa a listagem server-side. */
+    carregarListaInicial?: boolean;
+}
+
+export function useOrdens({ carregarListaInicial = true }: OpcoesUseOrdens = {}) {
     const [ordens, setOrdens] = useState<OrdemServico[]>([]);
+    const [versaoLista, setVersaoLista] = useState(0);
     const [alterandoStatusId, setAlterandoStatusId] = useState<number | null>(null);
     const [alterandoPrazo, setAlterandoPrazo] = useState(false);
     const [ordensInativas, setOrdensInativas] = useState<OrdemServico[]>([]);
@@ -153,7 +159,7 @@ export function useOrdens() {
                 setPodeCriar(podeCriarOS);
 
                 const [ordensApi, clientesApi, departamentosApi, projetosApi] = await Promise.all([
-                    ordemServicoService.listar(),
+                    carregarListaInicial ? ordemServicoService.listar() : Promise.resolve([] as OrdemServico[]),
                     clienteService.listar(),
                     departamentoService.listar(),
                     projetoService.listar(),
@@ -312,17 +318,38 @@ export function useOrdens() {
         setErro(null);
     }
 
-    async function carregarOrdens(): Promise<void> {
-        const resultado = await ordemServicoService.listar();
-        setOrdens(resultado);
+    async function carregarOrdens(forcarColecaoCompleta = false): Promise<void> {
+        if (!carregarListaInicial && !forcarColecaoCompleta) {
+            setVersaoLista((versao) => versao + 1);
+            return;
+        }
+        if (forcarColecaoCompleta) setCarregando(true);
+        try {
+            const resultado = await ordemServicoService.listar();
+            setOrdens(resultado);
+        } finally {
+            if (forcarColecaoCompleta) setCarregando(false);
+        }
     }
 
-    async function carregarOrdensInativas(): Promise<void> {
+    /** Atualiza o estado com a página devolvida pela API sem disparar outro fetch. */
+    function definirOrdensPaginadas(resultado: OrdemServico[], fonte: "ativas" | "inativas" | "arquivadas" = "ativas"): void {
+        if (fonte === "arquivadas") setOrdensArquivadas(resultado);
+        else if (fonte === "inativas") setOrdensInativas(resultado);
+        else setOrdens(resultado);
+    }
+
+    async function carregarOrdensInativas(forcarColecaoCompleta = false): Promise<void> {
         if (!podeGerenciar) {
             setErro("Apenas gestores podem consultar ordens inativas.");
             return;
         }
 
+        if (!carregarListaInicial && !forcarColecaoCompleta) {
+            // A página server-side consulta as inativas por página e valida o perfil no backend.
+            setCarregandoInativas(false);
+            return;
+        }
         setCarregandoInativas(true);
         setErro(null);
 
@@ -342,7 +369,11 @@ export function useOrdens() {
     }
 
     /** US#2.11 — carrega o histórico de O.S. arquivadas (gestor e técnico; o escopo vem do backend). */
-    async function carregarOrdensArquivadas(): Promise<void> {
+    async function carregarOrdensArquivadas(forcarColecaoCompleta = false): Promise<void> {
+        if (!carregarListaInicial && !forcarColecaoCompleta) {
+            setCarregandoArquivadas(false);
+            return;
+        }
         setCarregandoArquivadas(true);
         setFalhaArquivadas(false);
         setErro(null);
@@ -427,12 +458,8 @@ export function useOrdens() {
 
             setConfirmacaoAtivo(null);
 
-            const ordensAtivasAtualizadas = await ordemServicoService.listar();
-            setOrdens(ordensAtivasAtualizadas);
-
-            const ordensInativasAtualizadas =
-                await ordemServicoService.listarInativas();
-            setOrdensInativas(ordensInativasAtualizadas);
+            await carregarOrdens();
+            await carregarOrdensInativas();
         } catch (error) {
             setErro(
                 mensagemErro(
@@ -579,6 +606,7 @@ export function useOrdens() {
                     ordem.id === atualizada.id ? atualizada : ordem,
                 ),
             );
+            setVersaoLista((versao) => versao + 1);
 
             setMensagem(`Responsável da OS #${atualizada.id} atualizado com sucesso.`);
 
@@ -651,6 +679,7 @@ export function useOrdens() {
             );
             const fallbackDetalhe = { ...ordem, ...atualizada };
             setOrdens((atuais) => atuais.map((item) => item.id === atualizada.id ? atualizada : item));
+            setVersaoLista((versao) => versao + 1);
             setOrdensInativas((atuais) => atuais.map((item) => item.id === atualizada.id ? atualizada : item));
             if (detalhesAbertos && ordemSelecionada?.id === ordem.id) {
                 setOrdemSelecionada(fallbackDetalhe);
@@ -710,6 +739,7 @@ export function useOrdens() {
                     const atualizada = await ordemServicoService.bloquear(ordem.id);
                     const fallbackDetalhe = { ...ordem, ...atualizada };
                     setOrdens((atuais) => atuais.map((item) => item.id === atualizada.id ? atualizada : item));
+                    setVersaoLista((versao) => versao + 1);
                     setOrdensInativas((atuais) => atuais.map((item) => item.id === atualizada.id ? atualizada : item));
                     setMensagem(`O.S. #${atualizada.id} bloqueada com sucesso.`);
                     if (detalhesAbertos && ordemSelecionada?.id === ordem.id) {
@@ -775,6 +805,7 @@ export function useOrdens() {
                     item.id === atualizada.id ? atualizada : item,
                 ),
             );
+            setVersaoLista((versao) => versao + 1);
 
             setMensagem(`Prazo da OS #${atualizada.id} alterado com sucesso.`);
             return true;
@@ -832,6 +863,7 @@ export function useOrdens() {
             setOrdens((anteriores) =>
                 anteriores.map((item) => item.id === id ? ordemSalva : item),
             );
+            setVersaoLista((versao) => versao + 1);
 
             setOrdensInativas((anteriores) =>
                 anteriores.map((item) => item.id === id ? ordemSalva : item),
@@ -955,6 +987,11 @@ export function useOrdens() {
 
     return {
         ordens,
+        versaoLista,
+        definirOrdensPaginadas,
+        carregarOrdensCompleta: () => carregarOrdens(true),
+        carregarOrdensInativasCompleta: () => carregarOrdensInativas(true),
+        carregarOrdensArquivadasCompleta: () => carregarOrdensArquivadas(true),
         ordensFiltradas,
         arquivadasFiltradas,
         clientes,

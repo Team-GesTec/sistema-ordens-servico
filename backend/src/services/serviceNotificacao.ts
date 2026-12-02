@@ -92,11 +92,33 @@ export class ServiceNotificacao {
         return criadas;
     }
 
-    async listarDoFuncionario(funcionarioId: number, pagina = 1, limite = 20, lida?: boolean) {
+    async listarDoFuncionario(
+        funcionarioId: number,
+        pagina = 1,
+        limite = 20,
+        lida?: boolean,
+        busca?: string,
+        categoria?: string,
+    ) {
         if (!Number.isInteger(pagina) || pagina < 1 || !Number.isInteger(limite) || limite < 1 || limite > 100) {
             throw AppError.requisicaoInvalida('pagina deve ser maior que zero e limite deve estar entre 1 e 100.');
         }
-        const resultado = await this.repositorio.listarPorFuncionario(funcionarioId, pagina, limite, lida);
+        const termo = busca?.trim();
+        if (termo && termo.length > 120) {
+            throw AppError.requisicaoInvalida('busca deve possuir no máximo 120 caracteres.');
+        }
+        const categoriasValidas = ['SLA', 'Status da OS', 'Responsável', 'Departamento'] as const;
+        if (categoria && !categoriasValidas.includes(categoria as (typeof categoriasValidas)[number])) {
+            throw AppError.requisicaoInvalida('categoria de notificação inválida.');
+        }
+        const resultado = await this.repositorio.listarPorFuncionario(
+            funcionarioId,
+            pagina,
+            limite,
+            lida,
+            termo,
+            categoria as (typeof categoriasValidas)[number] | undefined,
+        );
         return { ...resultado, pagina, limite, totalPaginas: Math.ceil(resultado.total / limite) };
     }
 

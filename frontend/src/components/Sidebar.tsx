@@ -20,6 +20,8 @@ import {
 interface SidebarProps {
     darkMode: boolean;
     setDarkMode: React.Dispatch<React.SetStateAction<boolean>>;
+    mobileOpen?: boolean;
+    onCloseMobile?: () => void;
 }
 
 const NOMES_PERFIL: Record<PerfilFuncionario, string> = {
@@ -28,7 +30,7 @@ const NOMES_PERFIL: Record<PerfilFuncionario, string> = {
     tecnico: "Técnico",
 };
 
-function Sidebar({ darkMode, setDarkMode }: SidebarProps) {
+function Sidebar({ darkMode, setDarkMode, mobileOpen = false, onCloseMobile }: SidebarProps) {
     const navigate = useNavigate();
     const location = useLocation();
 
@@ -90,7 +92,7 @@ function Sidebar({ darkMode, setDarkMode }: SidebarProps) {
                 event.clientY >= retangulo.top &&
                 event.clientY <= retangulo.bottom;
 
-            setSidebarExpandida(mouseDentro);
+            setSidebarExpandida(mobileOpen ? true : mouseDentro);
         }
 
         document.addEventListener(
@@ -104,7 +106,7 @@ function Sidebar({ darkMode, setDarkMode }: SidebarProps) {
                 verificarPosicaoMouse
             );
         };
-    }, []);
+    }, [mobileOpen]);
 
     // =========================================
     // FECHAR MENU DO PERFIL AO CLICAR FORA
@@ -264,8 +266,13 @@ function Sidebar({ darkMode, setDarkMode }: SidebarProps) {
         <aside
             ref={sidebarRef}
             id="gestec-primary-sidebar"
-            className={`sidebar ${sidebarExpandida ? "expandida" : ""}`}
+            className={`sidebar ${sidebarExpandida ? "expandida" : ""}${mobileOpen ? " mobile-aberta" : ""}`}
             aria-label="Navegação principal"
+            aria-modal={mobileOpen ? true : undefined}
+            role={mobileOpen ? "dialog" : undefined}
+            onClick={(event) => {
+                if ((event.target as HTMLElement).closest("a[href]")) onCloseMobile?.();
+            }}
         >
             {/* LOGO */}
 
@@ -300,6 +307,15 @@ function Sidebar({ darkMode, setDarkMode }: SidebarProps) {
                     />
                 </div>
             </NavLink>
+
+            <button
+                type="button"
+                className="sidebar-mobile-close"
+                aria-label="Fechar menu de navegação"
+                onClick={onCloseMobile}
+            >
+                ×
+            </button>
 
             {/* NAVEGAÇÃO ROLÁVEL */}
 

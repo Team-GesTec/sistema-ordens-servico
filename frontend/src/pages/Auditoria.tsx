@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import FilterDrawer from "../components/common/FilterDrawer";
 import OrdemServicoHistorico from "../components/ordens/OrdemServicoHistorico";
 import { ApiError } from "../services/api";
 import { auditoriaService, ROTULOS_TIPO_EVENTO, type FiltroAuditoria } from "../services/auditoria";
@@ -233,20 +234,27 @@ function Auditoria() {
                             <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
                             <input type="search" value={busca} maxLength={100} onChange={(event) => setBusca(event.target.value)} placeholder="Buscar O.S., descrição, campo, valor ou usuário..." aria-label="Buscar logs de auditoria" />
                         </label>
-                        <select value={tipo} onChange={(event) => setTipo(event.target.value as TipoEventoAuditoria | "")} aria-label="Filtrar por tipo de evento">
-                            <option value="">Todos os eventos</option>
-                            {TIPOS_EVENTO.map((valor) => <option key={valor} value={valor}>{ROTULOS_TIPO_EVENTO[valor]}</option>)}
-                        </select>
-                        <label className="analysis-audit-date-filter">
-                            <span>De</span>
-                            <input type="date" value={dataInicio} max={dataFim || undefined} onChange={(event) => setDataInicio(event.target.value)} aria-label="Data inicial do período" />
-                        </label>
-                        <label className="analysis-audit-date-filter">
-                            <span>Até</span>
-                            <input type="date" value={dataFim} min={dataInicio || undefined} onChange={(event) => setDataFim(event.target.value)} aria-label="Data final do período" />
-                        </label>
+                        <FilterDrawer
+                            activeCount={(tipo ? 1 : 0) + (dataInicio ? 1 : 0) + (dataFim ? 1 : 0)}
+                            onClear={() => { setTipo(""); setDataInicio(""); setDataFim(""); }}
+                            title="Filtros da auditoria"
+                        >
+                            <details className="gestec-filter-group" open>
+                                <summary>Tipo de evento</summary>
+                                <div className="gestec-filter-group-content">
+                                    <div className="gestec-filter-field"><label htmlFor="auditoria-tipo">Evento</label><select id="auditoria-tipo" value={tipo} onChange={(event) => setTipo(event.target.value as TipoEventoAuditoria | "")}><option value="">Todos os eventos</option>{TIPOS_EVENTO.map((valor) => <option key={valor} value={valor}>{ROTULOS_TIPO_EVENTO[valor]}</option>)}</select></div>
+                                </div>
+                            </details>
+                            <details className="gestec-filter-group" open>
+                                <summary>Período</summary>
+                                <div className="gestec-filter-group-content">
+                                    <div className="gestec-filter-field"><label htmlFor="auditoria-data-inicio">De</label><input id="auditoria-data-inicio" type="date" value={dataInicio} max={dataFim || undefined} onChange={(event) => setDataInicio(event.target.value)} /></div>
+                                    <div className="gestec-filter-field"><label htmlFor="auditoria-data-fim">Até</label><input id="auditoria-data-fim" type="date" value={dataFim} min={dataInicio || undefined} onChange={(event) => setDataFim(event.target.value)} /></div>
+                                </div>
+                            </details>
+                        </FilterDrawer>
                         <button type="button" className="btn btn-secondary" onClick={limparFiltro} disabled={!busca && !tipo && !dataInicio && !dataFim}>
-                            <i className="fa-solid fa-xmark" aria-hidden="true" /> Limpar filtro
+                            <i className="fa-solid fa-xmark" aria-hidden="true" /> Limpar filtros
                         </button>
                     </div>
                     {periodoInvalido && (

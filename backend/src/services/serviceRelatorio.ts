@@ -1,6 +1,8 @@
 import { prisma } from '../prisma/client';
 import { AppError } from '../errors/AppError';
 import { criarPdfRelatorio, dataRelatorio, textoRelatorio } from '../utils/pdfRelatorio';
+import type { Funcionario } from '../models/modelFuncionario';
+import { serviceEscopoOrdemServico } from './serviceEscopoOrdemServico';
 
 type OrdemRelatorio = Awaited<ReturnType<typeof buscarOrdem>>;
 
@@ -31,9 +33,13 @@ function statusExtenso(valor: string): string {
 }
 
 export class ServiceRelatorio {
-    async gerarOrdemServico(id: number): Promise<{ nome: string; pdf: Buffer }> {
+    async gerarOrdemServico(
+        id: number,
+        usuario?: Pick<Funcionario, 'id' | 'tipo' | 'departamento_id'>,
+    ): Promise<{ nome: string; pdf: Buffer }> {
         const ordem = await buscarOrdem(id);
         if (!ordem) throw AppError.naoEncontrado(`O.S. ${id} não encontrada`);
+        if (usuario) serviceEscopoOrdemServico.exigirVisibilidade(usuario, ordem);
         const totalMinutos = ordem.lancamentos_horas.reduce((total, item) => total + item.minutos, 0);
         const horas = `${Math.floor(totalMinutos / 60)}h ${String(totalMinutos % 60).padStart(2, '0')}min`;
         const pdf = await criarPdfRelatorio(`Relatório individual da O.S. #${ordem.id}`, `Documento gerado em ${dataRelatorio(new Date())}`, [
@@ -54,12 +60,16 @@ export class ServiceRelatorio {
         return { nome: `OS-${id}.pdf`, pdf };
     }
 
-    async gerarCliente(id: number): Promise<{ nome: string; pdf: Buffer }> {
+    async gerarCliente(
+        id: number,
+        usuario?: Pick<Funcionario, 'id' | 'tipo' | 'departamento_id'>,
+    ): Promise<{ nome: string; pdf: Buffer }> {
         const cliente = await prisma.clientes.findUnique({ where: { id } });
         if (!cliente) throw AppError.naoEncontrado(`Cliente ${id} não encontrado`);
         const ordens = await prisma.ordens_servico.findMany({
             where: {
                 ativo: true,
+                ...(usuario?.tipo === 'analista' ? { departamento_id: usuario.departamento_id } : {}),
                 OR: [{ cliente_id: id }, { projetos: { is: { cliente_id: id } } }],
             },
             orderBy: [{ data_criacao: 'desc' }, { id: 'desc' }],

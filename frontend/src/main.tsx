@@ -21,6 +21,7 @@ import "./styles/analises.css";
 import "./styles/feedback.css";
 import "./styles/notificacoes.css";
 import "./styles/modal-os.css";
+import "./styles/responsive-overrides.css";
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -42,3 +43,4 @@ createRoot(document.getElementById("root")!).render(
         </FeedbackProvider>
     </StrictMode>
 );
+

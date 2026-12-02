@@ -12,6 +12,8 @@ import Relatorios from "./pages/Relatorios";
 import Auditoria from "./pages/Auditoria";
 import Ajuda from "./pages/Ajuda";
 import PrivateRoute from "./components/PrivateRoutes";
+import RequireRole from "./components/RequireRole";
+import NotFound from "./pages/NotFound";
 
 function App() {
     return (
@@ -29,11 +31,12 @@ function App() {
                     <Route path="/projetos" element={<Projetos />} />
                     <Route path="/funcionarios" element={<Funcionarios />} />
                     <Route path="/departamentos" element={<Departamentos />} />
-                    <Route path="/auditoria" element={<Auditoria />} />
+                    <Route path="/auditoria" element={<RequireRole roles={["gestor"]}><Auditoria /></RequireRole>} />
                     <Route path="/relatorios" element={<Relatorios />} />
                     <Route path="/ajuda" element={<Ajuda />} />
                 </Route>
             </Route>
+            <Route path="*" element={<NotFound />} />
         </Routes>
     );
 }

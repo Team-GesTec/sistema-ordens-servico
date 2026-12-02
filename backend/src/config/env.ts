@@ -171,7 +171,7 @@ export const env = {
     /** Tempo de vida de cada entrada do cache, em milissegundos (0 = nunca expira por tempo). */
     cacheTtlMs: lerNumeroOpcional('CACHE_TTL_MS', 5 * 60 * 1000),
     /** Origens liberadas no CORS, separadas por vírgula. "*" libera qualquer origem (só para desenvolvimento). */
-    corsOrigens: lerTextoOpcional('CORS_ORIGIN', '*'),
+    corsOrigens: lerTextoOpcional('CORS_ORIGIN', 'http://localhost:5173'),
     /** Supabase Storage, onde ficam os arquivos dos anexos (2.6-BE01). Vazio = não configurado (rotas de anexo → 503). */
     armazenamento: {
         /** Project URL do Supabase (ex.: https://PROJECT_REF.supabase.co). */

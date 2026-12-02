@@ -30,28 +30,56 @@ export class RepositoryNotificacao {
         return resultados.reduce((total, quantidade) => total + quantidade, 0);
     }
 
-    async listarPorFuncionario(funcionarioId: number, pagina: number, limite: number, lida?: boolean) {
+    async listarPorFuncionario(
+        funcionarioId: number,
+        pagina: number,
+        limite: number,
+        lida?: boolean,
+        busca?: string,
+        categoria?: 'SLA' | 'Status da OS' | 'Responsável' | 'Departamento',
+    ) {
         const deslocamento = (pagina - 1) * limite;
-        const dados = lida === undefined
-            ? await prisma.$queryRaw<NotificacaoBanco[]>`
-                SELECT n.*, json_build_object('id', os.id, 'titulo', os.titulo, 'status', os.status) AS ordens_servico
-                FROM notificacoes n
-                INNER JOIN ordens_servico os ON os.id = n.os_id
-                WHERE n.funcionario_id = ${funcionarioId}
-                ORDER BY n.data_criacao DESC
-                LIMIT ${limite} OFFSET ${deslocamento}
-            `
-            : await prisma.$queryRaw<NotificacaoBanco[]>`
-                SELECT n.*, json_build_object('id', os.id, 'titulo', os.titulo, 'status', os.status) AS ordens_servico
-                FROM notificacoes n
-                INNER JOIN ordens_servico os ON os.id = n.os_id
-                WHERE n.funcionario_id = ${funcionarioId} AND n.lida = ${lida}
-                ORDER BY n.data_criacao DESC
-                LIMIT ${limite} OFFSET ${deslocamento}
-            `;
-        const contagem = lida === undefined
-            ? await prisma.$queryRaw<Array<{ total: number }>>`SELECT COUNT(*)::int AS total FROM notificacoes WHERE funcionario_id = ${funcionarioId}`
-            : await prisma.$queryRaw<Array<{ total: number }>>`SELECT COUNT(*)::int AS total FROM notificacoes WHERE funcionario_id = ${funcionarioId} AND lida = ${lida}`;
+        const termo = busca?.trim() || null;
+        const categoriaFiltro = categoria ?? null;
+        const lidaFiltro = lida ?? null;
+        const dados = await prisma.$queryRaw<NotificacaoBanco[]>`
+            SELECT n.*, json_build_object('id', os.id, 'titulo', os.titulo, 'status', os.status) AS ordens_servico
+            FROM notificacoes n
+            INNER JOIN ordens_servico os ON os.id = n.os_id
+            WHERE n.funcionario_id = ${funcionarioId}
+              AND (${lidaFiltro}::boolean IS NULL OR n.lida = ${lidaFiltro})
+              AND (
+                ${categoriaFiltro}::text IS NULL
+                OR (${categoriaFiltro} = 'SLA' AND n.tipo IN ('sla_critica', 'sla_expirada'))
+                OR (${categoriaFiltro} = 'Status da OS' AND n.tipo = 'status_alterado')
+                OR (${categoriaFiltro} = 'Responsável' AND n.tipo = 'responsavel_definido')
+                OR (${categoriaFiltro} = 'Departamento' AND n.tipo = 'departamento_definido')
+              )
+              AND (
+                ${termo}::text IS NULL
+                OR position(lower(${termo}) in lower(concat_ws(' ', n.titulo, n.mensagem, os.titulo, n.os_id::text))) > 0
+              )
+            ORDER BY n.data_criacao DESC, n.id DESC
+            LIMIT ${limite} OFFSET ${deslocamento}
+        `;
+        const contagem = await prisma.$queryRaw<Array<{ total: number }>>`
+            SELECT COUNT(*)::int AS total
+            FROM notificacoes n
+            INNER JOIN ordens_servico os ON os.id = n.os_id
+            WHERE n.funcionario_id = ${funcionarioId}
+              AND (${lidaFiltro}::boolean IS NULL OR n.lida = ${lidaFiltro})
+              AND (
+                ${categoriaFiltro}::text IS NULL
+                OR (${categoriaFiltro} = 'SLA' AND n.tipo IN ('sla_critica', 'sla_expirada'))
+                OR (${categoriaFiltro} = 'Status da OS' AND n.tipo = 'status_alterado')
+                OR (${categoriaFiltro} = 'Responsável' AND n.tipo = 'responsavel_definido')
+                OR (${categoriaFiltro} = 'Departamento' AND n.tipo = 'departamento_definido')
+              )
+              AND (
+                ${termo}::text IS NULL
+                OR position(lower(${termo}) in lower(concat_ws(' ', n.titulo, n.mensagem, os.titulo, n.os_id::text))) > 0
+              )
+        `;
         return { dados, total: contagem[0]?.total ?? 0 };
     }
 

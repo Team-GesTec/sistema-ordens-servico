@@ -4725,10 +4725,35 @@ const base =   {
               "content": {
                 "application/json": {
                   "schema": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/components/schemas/OrdemServicoResposta"
-                    }
+                    "oneOf": [
+                      {
+                        "type": "array",
+                        "items": { "$ref": "#/components/schemas/OrdemServicoResposta" },
+                        "description": "Contrato legado quando pagina/limite não são informados."
+                      },
+                      {
+                        "type": "object",
+                        "required": ["dados", "pagina", "limite", "total", "totalPaginas", "resumo"],
+                        "properties": {
+                          "dados": { "type": "array", "items": { "$ref": "#/components/schemas/OrdemServicoResposta" } },
+                          "pagina": { "type": "integer" },
+                          "limite": { "type": "integer" },
+                          "total": { "type": "integer" },
+                          "totalPaginas": { "type": "integer" },
+                          "resumo": {
+                            "type": "object",
+                            "required": ["total", "aguardando", "slaEmRisco", "altaCriticidade"],
+                            "properties": {
+                              "total": { "type": "integer" },
+                              "aguardando": { "type": "integer" },
+                              "slaEmRisco": { "type": "integer" },
+                              "altaCriticidade": { "type": "integer" }
+                            }
+                          }
+                        },
+                        "description": "Resposta paginada quando pagina ou limite é informado."
+                      }
+                    ]
                   }
                 }
               }
@@ -4788,11 +4813,18 @@ const base =   {
             {
               "name": "incluir_arquivadas",
               "in": "query",
-              "schema": {
-                "type": "boolean",
-                "default": false
-              }
-            }
+              "schema": { "type": "boolean", "default": false }
+            },
+            { "name": "pagina", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 }, "description": "Quando informado junto de limite, ativa a resposta paginada." },
+            { "name": "limite", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } },
+            { "name": "somente_arquivadas", "in": "query", "schema": { "type": "boolean", "default": false } },
+            { "name": "incluir_inativas", "in": "query", "schema": { "type": "boolean", "default": false }, "description": "Disponível somente para gestor." },
+            { "name": "status", "in": "query", "schema": { "type": "string" } },
+            { "name": "responsavel", "in": "query", "schema": { "oneOf": [{"type": "integer", "minimum": 1}, {"type": "string", "enum": ["sem_responsavel"]}] } },
+            { "name": "busca", "in": "query", "schema": { "type": "string", "maxLength": 120 } },
+            { "name": "atalho", "in": "query", "schema": { "type": "string", "enum": ["minhas", "sem_responsavel", "atrasadas", "alta_criticidade"] } },
+            { "name": "prazo_de", "in": "query", "schema": { "type": "string", "format": "date" } },
+            { "name": "prazo_ate", "in": "query", "schema": { "type": "string", "format": "date" } }
           ]
         },
         "post": {
@@ -6772,11 +6804,11 @@ const base =   {
             {
               "name": "lida",
               "in": "query",
-              "schema": {
-                "type": "boolean"
-              },
-              "description": "Filtra por notificações lidas ou não lidas."
-            }
+              "schema": { "type": "boolean" },
+              "description": "true para lidas; false para não lidas; omita para todas."
+            },
+            { "name": "busca", "in": "query", "schema": { "type": "string", "maxLength": 120 }, "description": "Pesquisa paginada em título, mensagem, ordem e identificador." },
+            { "name": "categoria", "in": "query", "schema": { "type": "string", "enum": ["SLA", "Status da OS", "Responsável", "Departamento"] } }
           ]
         }
       },

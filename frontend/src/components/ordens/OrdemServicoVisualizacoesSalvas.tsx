@@ -126,6 +126,8 @@ export default function OrdemServicoVisualizacoesSalvas({
     const [editandoNome, setEditandoNome] = useState(false);
     const [nomeEdicao, setNomeEdicao] = useState("");
     const [modalAberto, setModalAberto] = useState(false);
+    const [menuAberto, setMenuAberto] = useState(false);
+    const controleRef = useRef<HTMLDivElement | null>(null);
     const [feedback, setFeedback] = useState<{ texto: string; erro: boolean } | null>(null);
     const [avisoArmazenamento, setAvisoArmazenamento] = useState<string | null>(null);
     const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -161,6 +163,20 @@ export default function OrdemServicoVisualizacoesSalvas({
     }, [chave]);
 
     useEffect(() => {
+        if (!menuAberto) return;
+        const fecharFora = (event: PointerEvent) => {
+            if (event.target instanceof Node && !controleRef.current?.contains(event.target)) setMenuAberto(false);
+        };
+        const fecharEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setMenuAberto(false); };
+        document.addEventListener("pointerdown", fecharFora);
+        document.addEventListener("keydown", fecharEscape);
+        return () => {
+            document.removeEventListener("pointerdown", fecharFora);
+            document.removeEventListener("keydown", fecharEscape);
+        };
+    }, [menuAberto]);
+
+    useEffect(() => {
         const dialog = dialogRef.current;
         if (!dialog) return;
         if (modalAberto && !dialog.open) {
@@ -194,6 +210,7 @@ export default function OrdemServicoVisualizacoesSalvas({
     }
 
     function abrirModal() {
+        setMenuAberto(false);
         setFeedback(null);
         setEditandoNome(false);
         setNomeEdicao("");
@@ -284,13 +301,15 @@ export default function OrdemServicoVisualizacoesSalvas({
     if (!usuarioId) return null;
 
     return (
-        <div className="ordens-views-control">
+        <div className="ordens-views-control" ref={controleRef}>
             <button
                 type="button"
                 className="ordens-views-open projeto-btn-secondary"
-                onClick={abrirModal}
+                onClick={() => setMenuAberto((aberto) => !aberto)}
                 aria-label="Visualizações salvas"
                 title="Visualizações salvas"
+                aria-haspopup="menu"
+                aria-expanded={menuAberto}
             >
                 <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" />
@@ -298,6 +317,19 @@ export default function OrdemServicoVisualizacoesSalvas({
                 </svg>
                 <span>Visualizações salvas</span>
             </button>
+            {menuAberto && (
+                <div className="ordens-views-dropdown" role="menu" aria-label="Visualizações salvas deste módulo">
+                    <strong>Visualizações de Ordens de Serviço</strong>
+                    {salvas.length === 0 ? (
+                        <p>Nenhuma visualização salva neste módulo.</p>
+                    ) : salvas.map((item) => (
+                        <button key={item.id} type="button" role="menuitem" onClick={() => { onAplicar(item); setMenuAberto(false); }}>
+                            <span>{item.nome}</span><small>{item.visualizacao === "tabela" ? "Tabela" : item.visualizacao === "cartoes" ? "Cartões" : "Kanban"}</small>
+                        </button>
+                    ))}
+                    <button type="button" className="ordens-views-dropdown-manage" onClick={abrirModal}>Gerenciar e salvar visualizações…</button>
+                </div>
+            )}
 
             <dialog
                 ref={dialogRef}

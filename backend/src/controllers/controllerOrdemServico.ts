@@ -17,13 +17,31 @@ import { serviceLancamentoHoras } from '../services/serviceLancamentoHoras';
 export class ControllerOrdemServico {
     /** GET /ordens-servico — lista todas as O.S. cadastradas. */
     public async getAll(req: Request, resp: Response): Promise<Response> {
+        const usuario = usuarioAutenticado(req);
         const incluirArquivadas = req.query.incluir_arquivadas === 'true';
-        return resp.status(200).json(await serviceOrdemServico.listar({ incluirArquivadas }));
+        if (req.query.pagina !== undefined || req.query.limite !== undefined) {
+            const texto = (valor: unknown): string | undefined => typeof valor === 'string' ? valor : undefined;
+            const pagina = Number(req.query.pagina ?? 1);
+            const limite = Number(req.query.limite ?? 20);
+            return resp.status(200).json(await serviceOrdemServico.listarPaginado(pagina, limite, usuario, {
+                incluirArquivadas,
+                somenteArquivadas: req.query.somente_arquivadas === 'true',
+                incluirInativas: req.query.incluir_inativas === 'true',
+                ...(texto(req.query.status) ? { status: texto(req.query.status) } : {}),
+                ...(texto(req.query.responsavel) ? { responsavel: texto(req.query.responsavel) } : {}),
+                ...(texto(req.query.busca) ? { busca: texto(req.query.busca) } : {}),
+                ...(texto(req.query.atalho) ? { atalho: texto(req.query.atalho) } : {}),
+                ...(texto(req.query.prazo_de) ? { prazoDe: texto(req.query.prazo_de) } : {}),
+                ...(texto(req.query.prazo_ate) ? { prazoAte: texto(req.query.prazo_ate) } : {}),
+            }));
+        }
+        return resp.status(200).json(await serviceOrdemServico.listar({ incluirArquivadas }, usuario));
     }
 
     /** GET /ordens-servico/arquivadas */
-    public async getArquivadas(_req: Request, resp: Response): Promise<Response> {
-        return resp.status(200).json(await serviceOrdemServico.listarArquivadas());
+    public async getArquivadas(req: Request, resp: Response): Promise<Response> {
+        const usuario = usuarioAutenticado(req);
+        return resp.status(200).json(await serviceOrdemServico.listarArquivadas(usuario));
     }
 
     /** GET /ordens-servico/inativas — consulta o histórico de OS inativas. */
@@ -43,8 +61,9 @@ export class ControllerOrdemServico {
 
     /** GET /ordens-servico/:id — busca a O.S. pelo id (404 se não existir). */
     public async getById(req: Request, resp: Response): Promise<Response> {
+        const usuario = usuarioAutenticado(req);
         const id = lerId(req.params.id);
-        return resp.status(200).json(await serviceOrdemServico.buscarPorId(id));
+        return resp.status(200).json(await serviceOrdemServico.buscarPorId(id, usuario));
     }
 
     /** POST /ordens-servico — abre uma nova O.S. */
@@ -142,7 +161,10 @@ export class ControllerOrdemServico {
 
     /** GET /ordens-servico/:id/horas — lista as horas da O.S. com o total (US#2.7). */
     public async listarHoras(req: Request, resp: Response): Promise<Response> {
+        const usuario = usuarioAutenticado(req);
         const id = lerId(req.params.id);
+        // A rota de horas não pode revelar registros apenas pela troca do ID da O.S.
+        await serviceOrdemServico.buscarPorId(id, usuario);
         return resp.status(200).json(await serviceLancamentoHoras.listarPorOrdem(id));
     }
 
