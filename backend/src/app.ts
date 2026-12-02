@@ -151,28 +151,44 @@ export function criarApp(controllerAnexo: ControllerAnexo = controllerAnexoPadra
         <title>SGOS API — Documentação</title>
         <link rel="stylesheet" href="/docs-assets/swagger-ui.css">
         <style>
-            :root { --sgos-blue: #65c5f5; --sgos-blue-soft: #eaf9ff; --sgos-navy: #090c5c; --sgos-border: #b9dcea; --sgos-text: #18334a; }
+            :root { --sgos-blue: #1686c9; --sgos-border: #e1e5e8; --sgos-text: #343a40; --sgos-surface: #fff; --sgos-page: #f7f8f9; }
             * { box-sizing: border-box; }
             html { scroll-behavior: smooth; }
-            body { margin: 0; background: #f4f8fb; color: var(--sgos-text); font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-            #sgos-docs-layout { display: block; min-height: 100vh; width: 100%; padding: 24px 28px 48px calc(30vw + 28px); }
-            #sgos-docs-nav { position: fixed; z-index: 20; inset: 0 auto 0 0; width: 30vw; height: 100vh; height: 100dvh; overflow: auto; padding: 28px clamp(16px, 2vw, 32px); border: 0; border-right: 1px solid var(--sgos-border); border-radius: 0; background: linear-gradient(180deg, var(--sgos-blue), var(--sgos-blue-soft) 78%); box-shadow: 8px 0 28px rgba(18, 57, 88, .10); }
-            #sgos-docs-nav h2 { margin: 0 8px 8px; color: var(--sgos-navy); font: 800 clamp(18px, 1.5vw, 24px)/1.3 system-ui, sans-serif; letter-spacing: -.02em; }
-            #sgos-docs-nav p { margin: 0 8px 18px; color: #234d6a; font-size: 13px; }
-            #sgos-docs-nav button { display: block; width: 100%; margin: 4px 0; padding: 11px 13px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: #183c58; text-align: left; font: 650 13px/1.4 system-ui, sans-serif; cursor: pointer; transition: background .16s ease, color .16s ease, border-color .16s ease; }
-            #sgos-docs-nav button:hover, #sgos-docs-nav button[aria-current="true"] { border-color: rgba(9, 12, 92, .12); background: rgba(255,255,255,.72); color: var(--sgos-navy); box-shadow: 0 3px 10px rgba(9,12,92,.06); }
+            body { margin: 0; background: var(--sgos-page); color: var(--sgos-text); font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+            #sgos-docs-layout { display: block; min-height: 100vh; width: 100%; padding: 24px 28px 48px 278px; }
+            #sgos-docs-nav { position: fixed; z-index: 20; inset: 0 auto 0 0; width: 250px; height: 100vh; height: 100dvh; overflow: auto; padding: 24px 16px; border: 0; border-right: 1px solid var(--sgos-border); border-radius: 0; background: var(--sgos-surface); box-shadow: 4px 0 18px rgba(0, 0, 0, .055); }
+            #sgos-docs-nav h2 { margin: 0 10px 8px; color: var(--sgos-text); font: 750 21px/1.3 system-ui, sans-serif; letter-spacing: -.02em; }
+            #sgos-docs-nav p { margin: 0 10px 18px; color: #6c757d; font-size: 13px; }
+            #sgos-docs-nav button { display: block; width: 100%; margin: 3px 0; padding: 10px 11px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #495057; text-align: left; font: 600 13px/1.4 system-ui, sans-serif; cursor: pointer; transition: background .15s ease, color .15s ease; }
+            #sgos-docs-nav button:hover { background: #f1f3f5; color: #343a40; }
+            #sgos-docs-nav button[aria-current="true"] { border-color: var(--sgos-blue); background: var(--sgos-blue); color: #fff; box-shadow: none; }
             #swagger-ui { min-width: 0; max-width: 1500px; margin: 0 auto; }
-            .swagger-ui { color: var(--sgos-text); }
+            .swagger-ui { color: var(--sgos-text); font-family: inherit; }
             .swagger-ui .topbar { display: none; }
-            .swagger-ui .opblock-tag { scroll-margin-top: 16px; color: var(--sgos-navy); border-bottom-color: var(--sgos-border); }
-            .swagger-ui .info .title, .swagger-ui .model-title { color: var(--sgos-navy); }
-            .swagger-ui .btn.authorize { border-color: #1686c9; color: #087fbd; }
-            .swagger-ui .opblock .opblock-summary { border-color: rgba(101,197,245,.35); }
-            @media (max-width: 820px) { #sgos-docs-layout { padding: 16px 12px 32px calc(38vw + 12px); } #sgos-docs-nav { width: 38vw; padding: 20px 10px; } #sgos-docs-nav button { padding: 9px 8px; font-size: 11px; } }
-            @media (max-width: 520px) { #sgos-docs-layout { padding: 12px 10px 24px 42vw; } #sgos-docs-nav { width: 42vw; padding: 16px 8px; } #sgos-docs-nav h2 { font-size: 16px; } #sgos-docs-nav button { font-size: 10px; padding: 8px 6px; overflow-wrap: anywhere; } .swagger-ui .wrapper { padding: 0; } .swagger-ui .opblock .opblock-summary { flex-wrap: wrap; } }
+            .swagger-ui a { color: var(--sgos-blue); }
+            .swagger-ui .opblock-tag { scroll-margin-top: 16px; color: var(--sgos-text); border-bottom-color: var(--sgos-border); }
+            .swagger-ui .info .title, .swagger-ui .model-title { color: var(--sgos-text); }
+            .swagger-ui .btn.authorize { border-color: var(--sgos-blue); color: var(--sgos-blue); }
+            .swagger-ui .opblock .opblock-summary { border-color: var(--sgos-border); }
+            #sgos-docs-nav-toggle, #sgos-docs-nav-backdrop { display: none; }
+            @media (min-width: 641px) and (max-width: 1024px) {
+                #sgos-docs-layout { padding: 18px 16px 36px 244px; }
+                #sgos-docs-nav { width: 220px; padding: 20px 12px; }
+            }
+            @media (max-width: 640px) {
+                #sgos-docs-layout { padding: 68px 12px 28px; }
+                #sgos-docs-nav { z-index: 32; width: min(250px, 82vw); padding: max(18px, env(safe-area-inset-top)) 14px 18px; transform: translateX(-105%); visibility: hidden; transition: transform .2s ease, visibility .2s ease; box-shadow: 12px 0 32px rgba(0, 0, 0, .16); }
+                #sgos-docs-nav.is-open { transform: translateX(0); visibility: visible; }
+                #sgos-docs-nav-toggle { position: fixed; z-index: 34; top: max(10px, env(safe-area-inset-top)); left: 12px; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 10px; background: var(--sgos-blue); color: #fff; box-shadow: 0 5px 16px rgba(22, 134, 201, .22); font: 700 23px/1 system-ui, sans-serif; cursor: pointer; }
+                #sgos-docs-nav-backdrop.is-visible { position: fixed; z-index: 31; inset: 0; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: rgba(0, 0, 0, .42); }
+                .swagger-ui .wrapper { padding: 0; }
+                .swagger-ui .opblock .opblock-summary { flex-wrap: wrap; }
+            }
         </style>
     </head>
     <body>
+        <button id="sgos-docs-nav-toggle" type="button" aria-controls="sgos-docs-nav" aria-expanded="false" aria-label="Abrir navegação da documentação">☰</button>
+        <button id="sgos-docs-nav-backdrop" type="button" aria-label="Fechar navegação da documentação"></button>
         <div id="sgos-docs-layout">
             <aside id="sgos-docs-nav" aria-label="Navegação da documentação da API">
                 <h2>SGOS API</h2>
@@ -193,6 +209,16 @@ export function criarApp(controllerAnexo: ControllerAnexo = controllerAnexoPadra
                     else item.removeAttribute('aria-current');
                 });
             }
+            function definirNavegacaoAberta(aberta) {
+                var nav = document.getElementById('sgos-docs-nav');
+                var toggle = document.getElementById('sgos-docs-nav-toggle');
+                var backdrop = document.getElementById('sgos-docs-nav-backdrop');
+                if (!nav || !toggle || !backdrop) return;
+                nav.classList.toggle('is-open', aberta);
+                backdrop.classList.toggle('is-visible', aberta);
+                toggle.setAttribute('aria-expanded', aberta ? 'true' : 'false');
+                toggle.setAttribute('aria-label', aberta ? 'Fechar navegação da documentação' : 'Abrir navegação da documentação');
+            }
             function sincronizarNavegacao() {
                 var nav = document.getElementById('sgos-docs-nav');
                 var tags = Array.from(document.querySelectorAll('#swagger-ui .opblock-tag'));
@@ -208,6 +234,7 @@ export function criarApp(controllerAnexo: ControllerAnexo = controllerAnexoPadra
                     botao.addEventListener('click', function() {
                         tag.scrollIntoView({ behavior: 'smooth', block: 'start' });
                         marcarSecaoAtiva(botao);
+                        if (window.matchMedia('(max-width: 640px)').matches) definirNavegacaoAberta(false);
                     });
                     nav.appendChild(botao);
                 });
@@ -223,6 +250,19 @@ export function criarApp(controllerAnexo: ControllerAnexo = controllerAnexoPadra
                     tags.forEach(function(tag) { observadorSecaoDocs.observe(tag); });
                 }
             }
+            document.getElementById('sgos-docs-nav-toggle').addEventListener('click', function() {
+                var nav = document.getElementById('sgos-docs-nav');
+                definirNavegacaoAberta(!nav.classList.contains('is-open'));
+            });
+            document.getElementById('sgos-docs-nav-backdrop').addEventListener('click', function() {
+                definirNavegacaoAberta(false);
+            });
+            document.addEventListener('keydown', function(event) {
+                if (event.key === 'Escape') definirNavegacaoAberta(false);
+            });
+            window.addEventListener('resize', function() {
+                if (window.innerWidth > 640) definirNavegacaoAberta(false);
+            });
             window.onload = function() {
                 window.ui = SwaggerUIBundle({
                     url: '/docs/openapi.json',

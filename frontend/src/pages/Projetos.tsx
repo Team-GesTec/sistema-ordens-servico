@@ -7,11 +7,13 @@ import ProjetoFormModal from "../components/projetos/ProjetoFormModal";
 import ProjetosBuscaAutocomplete from "../components/projetos/ProjetosBuscaAutocomplete";
 import Autocomplete, { type AutocompleteOption } from "../components/common/Autocomplete";
 import FilterDrawer from "../components/common/FilterDrawer";
+import SavedViewsControl from "../components/common/SavedViewsControl";
 import Pagination from "../components/common/Pagination";
 import usePaginatedList from "../hooks/usePaginatedList";
 import { useProjetos } from "../hooks/useProjetos";
 import { ApiError } from "../services/api";
 import { projetoService } from "../services/projeto";
+import { getStoredUser } from "../services/auth";
 import type { StatusProjeto } from "../types/api";
 
 const STATUS_OPTIONS: AutocompleteOption[] = [
@@ -156,6 +158,24 @@ function Projetos() {
                     )}
                 </div>
             </main>
+
+            <SavedViewsControl
+                moduleKey="projetos"
+                moduleLabel="Projetos"
+                userId={getStoredUser()?.id ?? null}
+                filters={{ busca: projetos.busca, status: projetos.filtroStatus, mostrarInativos: projetos.mostrarInativos }}
+                onApply={(saved) => {
+                    const statusOptions = ["todos", "em_planejamento", "em_andamento", "pausado", "concluido"];
+                    const status = typeof saved.status === "string" && statusOptions.includes(saved.status)
+                        ? saved.status as "todos" | StatusProjeto : "todos";
+                    projetos.setBusca(typeof saved.busca === "string" ? saved.busca : "");
+                    if (typeof saved.mostrarInativos === "boolean" && saved.mostrarInativos !== projetos.mostrarInativos) {
+                        void projetos.alternarInativos();
+                    }
+                    projetos.setFiltroStatus(status);
+                    paginacaoProjetos.setPage(1);
+                }}
+            />
 
             <ProjetoFormModal
                 aberto={projetos.formularioAberto}

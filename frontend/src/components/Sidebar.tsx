@@ -72,6 +72,10 @@ function Sidebar({ darkMode, setDarkMode, mobileOpen = false, onCloseMobile }: S
     // =========================================
 
     useEffect(() => {
+        // Ao abrir pelo botão em tablet/celular, expande o conteúdo imediatamente;
+        // não depende de um novo movimento do mouse depois do toque.
+        setSidebarExpandida(mobileOpen);
+
         function verificarPosicaoMouse(event: PointerEvent) {
             if (event.pointerType !== "mouse") return;
 

@@ -1,4 +1,5 @@
 import FuncionariosToolbar from "../components/funcionarios/FuncionariosToolbar";
+import SavedViewsControl from "../components/common/SavedViewsControl";
 import Pagination from "../components/common/Pagination";
 import usePaginatedList from "../hooks/usePaginatedList";
 import FuncionarioFormModal from "../components/funcionarios/FuncionarioFormModal";
@@ -6,6 +7,7 @@ import FuncionarioDetalhesModal from "../components/funcionarios/FuncionarioDeta
 import FuncionarioStatusModal from "../components/funcionarios/FuncionarioStatusModal";
 import { useFuncionarios } from "../hooks/useFuncionarios";
 import { getGestecAvatarTone, getGestecInitials } from "../utils/gestecAvatar";
+import { getStoredUser } from "../services/auth";
 
 function Funcionarios() {
     const funcionarios = useFuncionarios();
@@ -110,6 +112,28 @@ function Funcionarios() {
                     )}
                 </div>
             </main>
+
+            <SavedViewsControl
+                moduleKey="funcionarios"
+                moduleLabel="Funcionários"
+                userId={getStoredUser()?.id ?? null}
+                filters={{ busca: funcionarios.busca, funcionarioId: funcionarios.funcionarioFiltroId, situacao: funcionarios.situacao, perfil: funcionarios.perfil }}
+                onApply={(saved) => {
+                    const situacoes = ["ativos", "inativos", "todos"];
+                    const perfis = ["todos", "gestor", "analista", "tecnico"];
+                    const situacaoSalva = typeof saved.situacao === "string" && situacoes.includes(saved.situacao)
+                        ? saved.situacao as typeof funcionarios.situacao : "ativos";
+                    const perfilSalvo = typeof saved.perfil === "string" && perfis.includes(saved.perfil)
+                        ? saved.perfil as typeof funcionarios.perfil : "todos";
+                    const idSalvo = typeof saved.funcionarioId === "number" && Number.isSafeInteger(saved.funcionarioId) && saved.funcionarioId > 0
+                        ? saved.funcionarioId : null;
+                    funcionarios.setBusca(typeof saved.busca === "string" ? saved.busca : "");
+                    funcionarios.setFuncionarioFiltroId(idSalvo);
+                    funcionarios.setSituacao(funcionarios.podeGerenciar ? situacaoSalva : "ativos");
+                    funcionarios.setPerfil(perfilSalvo);
+                    paginacaoFuncionarios.setPage(1);
+                }}
+            />
 
             <FuncionarioFormModal aberto={funcionarios.formularioAberto} funcionario={funcionarios.funcionarioEmEdicao} departamentos={funcionarios.departamentos} salvando={funcionarios.salvando} carregandoOpcoes={funcionarios.carregandoOpcoes} erro={funcionarios.erro} onClose={funcionarios.fecharFormulario} onSave={funcionarios.salvarFuncionario} />
             <FuncionarioDetalhesModal aberto={funcionarios.detalhesAbertos} funcionario={funcionarios.funcionarioSelecionado} departamento={departamentoSelecionado} carregando={funcionarios.carregandoDetalhe} erro={funcionarios.erro} podeGerenciar={funcionarios.podeGerenciar} onClose={funcionarios.fecharDetalhes} onEditar={funcionarios.iniciarEdicao} onAlterarStatus={funcionarios.solicitarAlteracaoStatus} />

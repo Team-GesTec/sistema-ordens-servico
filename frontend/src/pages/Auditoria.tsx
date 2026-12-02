@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import FilterDrawer from "../components/common/FilterDrawer";
+import SavedViewsControl from "../components/common/SavedViewsControl";
 import OrdemServicoHistorico from "../components/ordens/OrdemServicoHistorico";
 import { ApiError } from "../services/api";
 import { auditoriaService, ROTULOS_TIPO_EVENTO, type FiltroAuditoria } from "../services/auditoria";
@@ -328,6 +329,21 @@ function Auditoria() {
                     </section>
                 </div>
             )}
+            <SavedViewsControl
+                moduleKey="auditoria"
+                moduleLabel="Auditoria"
+                userId={getStoredUser()?.id ?? null}
+                filters={{ busca, tipo, dataInicio, dataFim }}
+                onApply={(saved) => {
+                    const tipoSalvo = typeof saved.tipo === "string" && (saved.tipo === "" || TIPOS_EVENTO.includes(saved.tipo as TipoEventoAuditoria))
+                        ? saved.tipo as TipoEventoAuditoria | "" : "";
+                    setBusca(typeof saved.busca === "string" ? saved.busca : "");
+                    setTipo(tipoSalvo);
+                    setDataInicio(typeof saved.dataInicio === "string" ? saved.dataInicio : "");
+                    setDataFim(typeof saved.dataFim === "string" ? saved.dataFim : "");
+                    setPagina(1);
+                }}
+            />
         </main>
     );
 }

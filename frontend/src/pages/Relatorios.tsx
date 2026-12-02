@@ -14,6 +14,7 @@ import { departamentoService } from "../services/departamento";
 import { ordemServicoService } from "../services/ordemServico";
 import { publishToast } from "../services/feedbackEvents";
 import FilterDrawer from "../components/common/FilterDrawer";
+import SavedViewsControl from "../components/common/SavedViewsControl";
 import { getStoredUser } from "../services/auth";
 import type {
     Cliente,
@@ -282,6 +283,7 @@ function Relatorios() {
     };
 
     return (
+        <>
         <main className="main analysis-page">
             <div className="container gestec-page-content analysis-container">
                 <header className="page-heading analysis-heading">
@@ -440,6 +442,21 @@ function Relatorios() {
                 )}
             </div>
         </main>
+        <SavedViewsControl
+            moduleKey="relatorios"
+            moduleLabel="Relatórios"
+            userId={usuario?.id ?? null}
+            filters={{ ...filtros }}
+            onApply={(saved) => {
+                setFiltros({
+                    inicio: typeof saved.inicio === "string" ? saved.inicio : filtros.inicio,
+                    fim: typeof saved.fim === "string" ? saved.fim : filtros.fim,
+                    departamentoId: typeof saved.departamentoId === "string" ? saved.departamentoId : "",
+                    clienteId: typeof saved.clienteId === "string" ? saved.clienteId : "",
+                });
+            }}
+        />
+        </>
     );
 }
 

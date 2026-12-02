@@ -1,0 +1,314 @@
+/* Correção definitiva do drawer: a classe de estado aberto deve vencer as antigas
+   regras de recolhimento que também selecionam :hover e :focus-within. */
+@media (max-width: 1023px) {
+    .gestec-app #gestec-primary-sidebar {
+        position: fixed !important;
+        z-index: 1100 !important;
+        inset: 0 auto 0 0 !important;
+        width: 80vw !important;
+        min-width: 80vw !important;
+        max-width: 80vw !important;
+        height: 100vh !important;
+        height: 100dvh !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        transform: translateX(-105%) !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
+        transition: transform .22s ease, visibility .22s ease !important;
+    }
+    .gestec-app #gestec-primary-sidebar:not(.mobile-aberta),
+    .gestec-app #gestec-primary-sidebar:not(.mobile-aberta):hover,
+    .gestec-app #gestec-primary-sidebar:not(.mobile-aberta):focus-within,
+    .gestec-app #gestec-primary-sidebar:not(.mobile-aberta):not(:hover):not(:focus-within) {
+        transform: translateX(-105%) !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
+    }
+    .gestec-app #gestec-primary-sidebar.mobile-aberta,
+    .gestec-app #gestec-primary-sidebar.mobile-aberta:hover,
+    .gestec-app #gestec-primary-sidebar.mobile-aberta:focus-within,
+    .gestec-app #gestec-primary-sidebar.mobile-aberta:not(:hover):not(:focus-within) {
+        transform: translateX(0) !important;
+        visibility: visible !important;
+        pointer-events: auto !important;
+        box-shadow: 18px 0 44px rgba(5, 25, 63, .28) !important;
+    }
+    .gestec-app .app-workspace {
+        width: 100% !important;
+        min-width: 0 !important;
+        margin-left: 0 !important;
+    }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+    .gestec-app .app-workspace { padding-top: 68px !important; }
+}
+
+/* Controle global de visualizações salvas, pareado ao botão de notificações. */
+.sgos-saved-views-control {
+    position: fixed;
+    inset: 0;
+    z-index: 2610;
+    pointer-events: none;
+}
+.sgos-saved-views-fab {
+    right: 96px !important;
+    pointer-events: auto !important;
+}
+.sgos-saved-views-fab > svg {
+    width: 27px;
+    height: 27px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.sgos-saved-views-dropdown {
+    position: fixed;
+    right: 96px;
+    bottom: 94px;
+    z-index: 2611;
+    width: min(320px, calc(100vw - 28px));
+    max-height: min(430px, calc(100dvh - 120px));
+    overflow: auto;
+    padding: 10px;
+    border: 1px solid var(--gestec-border, #d8e6ef);
+    border-radius: 14px;
+    background: var(--gestec-surface, #fff);
+    color: var(--gestec-text, #18334a);
+    box-shadow: 0 16px 42px rgba(18, 57, 88, .18);
+    pointer-events: auto;
+}
+.sgos-saved-views-dropdown > strong {
+    display: block;
+    padding: 9px 10px 11px;
+    color: var(--gestec-muted, #60758a);
+    font-size: 11px;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+.sgos-saved-views-dropdown > p {
+    margin: 6px 10px 12px;
+    color: var(--gestec-muted, #60758a);
+    font-size: 13px;
+    line-height: 1.5;
+}
+.sgos-saved-views-dropdown > button {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.sgos-saved-views-dropdown > button:hover,
+.sgos-saved-views-dropdown > button:focus-visible {
+    background: #f1f5f9;
+    outline: none;
+}
+.sgos-saved-views-dropdown > button small {
+    color: var(--gestec-muted, #60758a);
+    white-space: nowrap;
+}
+.sgos-saved-views-dropdown > .sgos-saved-views-manage {
+    justify-content: center;
+    margin-top: 7px;
+    border-top: 1px solid var(--gestec-border, #d8e6ef);
+    border-radius: 0 0 8px 8px;
+    color: var(--gestec-primary, #1686c9);
+    font-weight: 700;
+}
+
+/* O gerenciamento usa a estrutura e os campos dos modais de cadastro do SGOS. */
+.sgos-saved-views-overlay {
+    z-index: 4000 !important;
+    pointer-events: auto;
+}
+.sgos-saved-views-modal {
+    width: min(760px, calc(100vw - 28px));
+    max-width: 760px;
+    max-height: min(88dvh, 820px);
+    overflow: auto;
+}
+.sgos-saved-views-modal > .projeto-modal-header {
+    margin-bottom: 0;
+}
+.sgos-saved-views-modal .projeto-modal-header h2 {
+    margin: 4px 0 6px;
+}
+.sgos-saved-views-create {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 12px;
+    margin: 18px 0;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--gestec-border, #d8e6ef);
+}
+.sgos-saved-views-create .projeto-field { gap: 7px; }
+.sgos-saved-views-create .projeto-btn-primary { min-height: 40px; white-space: nowrap; }
+.sgos-saved-views-manager {
+    display: grid;
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    gap: 18px;
+    min-height: 220px;
+}
+.sgos-saved-views-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.sgos-saved-views-section-heading h3 {
+    margin: 0;
+    color: var(--gestec-text, #18334a);
+    font-size: 14px;
+}
+.sgos-saved-views-section-heading > span {
+    color: var(--gestec-muted, #60758a);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+.sgos-saved-views-list {
+    display: grid;
+    gap: 6px;
+    max-height: 260px;
+    overflow: auto;
+}
+.sgos-saved-views-list > button {
+    display: grid;
+    gap: 3px;
+    width: 100%;
+    padding: 10px 11px;
+    border: 1px solid var(--gestec-border, #d8e6ef);
+    border-radius: 9px;
+    background: var(--gestec-surface, #fff);
+    color: var(--gestec-text, #18334a);
+    text-align: left;
+    cursor: pointer;
+}
+.sgos-saved-views-list > button.is-selected {
+    border-color: var(--gestec-primary, #1686c9);
+    background: var(--gestec-primary, #1686c9);
+    color: #fff;
+}
+.sgos-saved-views-list > button small {
+    color: var(--gestec-muted, #60758a);
+    font-size: 11px;
+}
+.sgos-saved-views-list > button.is-selected small { color: rgba(255,255,255,.88); }
+.sgos-saved-views-empty {
+    color: var(--gestec-muted, #60758a);
+    font-size: 13px;
+    line-height: 1.5;
+}
+.sgos-saved-views-selected {
+    display: grid;
+    align-content: start;
+    gap: 14px;
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--gestec-border, #d8e6ef);
+    border-radius: 11px;
+    background: var(--gestec-surface, #fff);
+}
+.sgos-saved-views-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sgos-saved-views-actions > button { min-height: 38px; }
+.sgos-saved-views-delete {
+    padding: 8px 13px;
+    border: 1px solid #d7a5a5;
+    border-radius: 7px;
+    background: transparent;
+    color: #a83232;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.sgos-saved-views-confirm-delete {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    color: #a83232;
+    font-size: 12px;
+}
+.sgos-saved-views-confirm-delete button {
+    min-height: 34px;
+    padding: 6px 10px;
+    border: 1px solid var(--gestec-border, #d8e6ef);
+    border-radius: 7px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+.sgos-saved-views-confirm-delete button:last-child {
+    border-color: #b93838;
+    background: #b93838;
+    color: #fff;
+}
+.sgos-saved-views-message {
+    margin: 14px 0 0;
+    color: #28794a;
+    font-size: 12px;
+    line-height: 1.5;
+}
+.sgos-saved-views-message.is-error { color: #b42318; }
+.sgos-saved-views-modal > .projeto-modal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 18px;
+}
+.sgos-saved-views-local-note {
+    color: var(--gestec-muted, #60758a);
+    font-size: 11px;
+    line-height: 1.4;
+}
+.gestec-app.dark-mode .sgos-saved-views-dropdown {
+    border-color: var(--gestec-border, #334155);
+    background: var(--gestec-surface, #182433);
+    color: var(--gestec-text, #e5edf5);
+}
+.gestec-app.dark-mode .sgos-saved-views-dropdown > button:hover,
+.gestec-app.dark-mode .sgos-saved-views-dropdown > button:focus-visible { background: #26394b; }
+.gestec-app.dark-mode .sgos-saved-views-selected,
+.gestec-app.dark-mode .sgos-saved-views-list > button {
+    border-color: var(--gestec-border, #334155);
+    background: var(--gestec-surface, #182433);
+    color: var(--gestec-text, #e5edf5);
+}
+.gestec-app.dark-mode .sgos-saved-views-list > button.is-selected {
+    border-color: var(--gestec-primary, #1686c9);
+    background: var(--gestec-primary, #1686c9);
+    color: #fff;
+}
+@media (max-width: 767px) {
+    .sgos-saved-views-fab { right: 81px !important; bottom: 15px !important; width: 54px !important; height: 54px !important; border-radius: 17px !important; }
+    .sgos-saved-views-dropdown { right: 81px; bottom: 82px; }
+    .sgos-saved-views-manager { grid-template-columns: minmax(0, 1fr); }
+    .sgos-saved-views-list { max-height: 170px; }
+    .sgos-saved-views-create { grid-template-columns: minmax(0, 1fr); }
+    .sgos-saved-views-create .projeto-btn-primary { width: 100%; }
+    .sgos-saved-views-modal > .projeto-modal-actions { align-items: stretch; flex-direction: column; }
+    .sgos-saved-views-modal > .projeto-modal-actions > button { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gestec-app #gestec-primary-sidebar { transition-duration: .01ms !important; }
+}

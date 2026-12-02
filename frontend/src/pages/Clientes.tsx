@@ -4,11 +4,13 @@ import ClienteFormModal from "../components/clientes/ClienteFormModal";
 import ClienteDetalhesModal from "../components/clientes/ClienteDetalhesModal";
 import ClienteStatusModal from "../components/clientes/ClienteStatusModal";
 import ClientesToolbar from "../components/clientes/ClientesToolbar";
+import SavedViewsControl from "../components/common/SavedViewsControl";
 import Pagination from "../components/common/Pagination";
 import usePaginatedList from "../hooks/usePaginatedList";
 import { useClientes } from "../hooks/useClientes";
 import { getGestecAvatarTone, getGestecInitials } from "../utils/gestecAvatar";
 import { Link, useSearchParams } from "react-router-dom";
+import { getStoredUser } from "../services/auth";
 
 function Clientes() {
     const clientes = useClientes();
@@ -149,6 +151,20 @@ function Clientes() {
                     )}
                 </div>
             </main>
+            {!modoVisualizacao && <SavedViewsControl
+                moduleKey="clientes"
+                moduleLabel="Clientes"
+                userId={getStoredUser()?.id ?? null}
+                filters={{ busca: clientes.busca, situacao: clientes.filtroSituacao }}
+                onApply={(saved) => {
+                    const situacoes = ["ativos", "inativos", "todos"];
+                    const situacao = typeof saved.situacao === "string" && situacoes.includes(saved.situacao)
+                        ? saved.situacao as typeof clientes.filtroSituacao : "ativos";
+                    clientes.setBusca(typeof saved.busca === "string" ? saved.busca : "");
+                    clientes.setFiltroSituacao(situacao);
+                    paginacaoClientes.setPage(1);
+                }}
+            />}
             <ClienteDetalhesModal
                 cliente={clienteDetalhes}
                 onClose={fecharDetalhes}

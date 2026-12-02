@@ -22,6 +22,7 @@ import "./styles/feedback.css";
 import "./styles/notificacoes.css";
 import "./styles/modal-os.css";
 import "./styles/responsive-overrides.css";
+import "./styles/saved-views.css";
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

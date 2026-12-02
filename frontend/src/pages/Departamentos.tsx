@@ -1,6 +1,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import FilterDrawer from "../components/common/FilterDrawer";
+import SavedViewsControl from "../components/common/SavedViewsControl";
 import Pagination from "../components/common/Pagination";
 import usePaginatedList from "../hooks/usePaginatedList";
 import { Link, useSearchParams } from "react-router-dom";
@@ -626,6 +627,18 @@ export default function Departamentos() {
                     </p>
                 </div>
             </main>
+            {!modoVisualizacao && <SavedViewsControl
+                moduleKey="departamentos"
+                moduleLabel="Departamentos"
+                userId={usuario?.id ?? null}
+                filters={{ busca, incluirHistorico, mostrarInativos }}
+                onApply={(saved) => {
+                    setBusca(typeof saved.busca === "string" ? saved.busca : "");
+                    setIncluirHistorico(saved.incluirHistorico === true);
+                    if (podeGerenciar) setMostrarInativos(saved.mostrarInativos === true);
+                    paginacaoDepartamentos.setPage(1);
+                }}
+            />}
 
             <DepartamentoDetalhesModal
                 departamento={departamentoSelecionado}

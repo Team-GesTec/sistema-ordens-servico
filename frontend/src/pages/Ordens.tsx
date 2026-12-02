@@ -10,7 +10,8 @@ import OrdemServicoCard from "../components/ordens/OrdemServicoCard";
 import OrdemServicoDetalhesModal from "../components/ordens/OrdemServicoDetalhesModal";
 import OrdemServicoFormModal from "../components/ordens/OrdemServicoFormModal";
 import OrdemServicoKanban from "../components/ordens/OrdemServicoKanban";
-import OrdemServicoVisualizacoesSalvas, { type TipoVisualizacaoOrdens } from "../components/ordens/OrdemServicoVisualizacoesSalvas";
+import type { TipoVisualizacaoOrdens } from "../components/ordens/OrdemServicoVisualizacoesSalvas";
+import SavedViewsControl from "../components/common/SavedViewsControl";
 import { useOrdens } from "../hooks/useOrdens";
 import { useAnexosOrdem } from "../hooks/useAnexosOrdem";
 
@@ -294,24 +295,6 @@ function Ordens() {
                                 void ordens.carregarOrdensInativasCompleta();
                             }
                         }}
-                        visualizacoesSalvas={
-                            <OrdemServicoVisualizacoesSalvas
-                                usuarioId={ordens.usuarioAtualId}
-                                busca={ordens.busca}
-                                status={ordens.filtroStatus}
-                                responsavelId={ordens.filtroResponsavelId}
-                                visualizacao={visualizacao}
-                                onAplicar={(salva) => {
-                                    ordens.setBusca(salva.busca);
-                                    paginacaoOrdens.setPage(1);
-                                    ordens.setFiltroStatus(salva.status);
-                                    ordens.setFiltroResponsavelId(salva.responsavelId);
-                                    setFiltroRapido("todos");
-                                    setVisualizacao(salva.visualizacao);
-                                    ordens.limparErro();
-                                }}
-                            />
-                        }
                     />
 
                     <div className="projetos-list-header ordens-list-header">
@@ -456,6 +439,50 @@ function Ordens() {
                         )}
                 </div>
             </main>
+
+            <SavedViewsControl
+                moduleKey="ordens"
+                moduleLabel="Ordens de Serviço"
+                userId={ordens.usuarioAtualId}
+                filters={{
+                    busca: ordens.busca,
+                    status: ordens.filtroStatus,
+                    responsavelId: ordens.filtroResponsavelId,
+                    prazo: filtroPrazo,
+                    atalho: filtroRapido,
+                    mostrarInativas: ordens.mostrarInativas,
+                    visualizacao,
+                    kanbanMostraArquivadas,
+                }}
+                onApply={(saved) => {
+                    const statusOptions = ["todos", FILTRO_ARQUIVADOS, ...Object.keys(STATUS_LABELS)];
+                    const status = typeof saved.status === "string" && statusOptions.includes(saved.status)
+                        ? saved.status as typeof ordens.filtroStatus : "todos";
+                    const responsavel = typeof saved.responsavelId === "number" && Number.isSafeInteger(saved.responsavelId) && saved.responsavelId > 0
+                        ? saved.responsavelId
+                        : saved.responsavelId === "sem_responsavel" ? "sem_responsavel" : "todos";
+                    const prazo = ["todos", "proximos3", "proximos5", "proximos7"].includes(String(saved.prazo))
+                        ? saved.prazo as FiltroPrazo : "todos";
+                    const atalho = ["todos", "minhas", "sem_responsavel", "atrasadas", "alta_criticidade"].includes(String(saved.atalho))
+                        ? saved.atalho as FiltroRapidoOrdem : "todos";
+                    const layout = ["tabela", "cartoes", "kanban"].includes(String(saved.visualizacao))
+                        ? saved.visualizacao as TipoVisualizacaoOrdens : "tabela";
+                    const mostrarInativas = status !== FILTRO_ARQUIVADOS && saved.mostrarInativas === true;
+
+                    ordens.setBusca(typeof saved.busca === "string" ? saved.busca : "");
+                    ordens.setFiltroResponsavelId(responsavel);
+                    ordens.setMostrarInativas(mostrarInativas);
+                    ordens.setFiltroStatus(status);
+                    setFiltroPrazo(prazo);
+                    setFiltroRapido(atalho);
+                    setVisualizacao(layout);
+                    setKanbanMostraArquivadas(saved.kanbanMostraArquivadas === true);
+                    setPaginaApi(1);
+                    if (layout === "kanban" && mostrarInativas) void ordens.carregarOrdensInativasCompleta();
+                    if (status === FILTRO_ARQUIVADOS) void ordens.carregarOrdensArquivadasCompleta();
+                    ordens.limparErro();
+                }}
+            />
 
             <OrdemServicoDetalhesModal
                 aberto={ordens.detalhesAbertos}

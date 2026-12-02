@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import Autocomplete, { type AutocompleteOption } from "../common/Autocomplete";
 import FilterDrawer from "../common/FilterDrawer";
 import type { Funcionario, OrdemServico } from "../../types/api";
@@ -21,7 +21,6 @@ interface OrdensToolbarProps {
     funcionarios?: Funcionario[];
     filtroResponsavelId?: FiltroResponsavelOrdem;
     onFiltroResponsavelChange?: (valor: FiltroResponsavelOrdem) => void;
-    visualizacoesSalvas?: ReactNode;
     podeGerenciar?: boolean;
     mostrarInativas: boolean;
     carregandoInativas: boolean;
@@ -43,7 +42,6 @@ function OrdensToolbar({
     funcionarios = [],
     filtroResponsavelId = "todos",
     onFiltroResponsavelChange,
-    visualizacoesSalvas,
     podeGerenciar = true,
     mostrarInativas,
     carregandoInativas,
@@ -229,7 +227,6 @@ function OrdensToolbar({
                         </div>
                     </details>
                 </FilterDrawer>
-                {visualizacoesSalvas && <div className="ordens-views-toolbar-placement">{visualizacoesSalvas}</div>}
             </div>
             {onFiltroRapidoChange && (
                 <nav className="ordens-quick-filters" aria-label="Atalhos rápidos de ordens">
