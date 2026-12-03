@@ -103,7 +103,7 @@ export class RepositoryOrdemServico {
                 bloqueado: 'bloqueado',
                 concluido: 'concluido',
             };
-            const tipoBusca = normalizado === 'instalacao' || normalizado === 'manutencao'
+            const tipoBusca: 'instalacao' | 'manutencao' | undefined = normalizado === 'instalacao' || normalizado === 'manutencao'
                 ? normalizado
                 : undefined;
             const criticidadeBusca: Record<string, 'baixo' | 'medio' | 'alto' | 'muito_alto' | 'urgente'> = {

@@ -21,18 +21,24 @@ export class ControllerOrdemServico {
         const incluirArquivadas = req.query.incluir_arquivadas === 'true';
         if (req.query.pagina !== undefined || req.query.limite !== undefined) {
             const texto = (valor: unknown): string | undefined => typeof valor === 'string' ? valor : undefined;
+            const status = texto(req.query.status);
+            const responsavel = texto(req.query.responsavel);
+            const busca = texto(req.query.busca);
+            const atalho = texto(req.query.atalho);
+            const prazoDe = texto(req.query.prazo_de);
+            const prazoAte = texto(req.query.prazo_ate);
             const pagina = Number(req.query.pagina ?? 1);
             const limite = Number(req.query.limite ?? 20);
             return resp.status(200).json(await serviceOrdemServico.listarPaginado(pagina, limite, usuario, {
                 incluirArquivadas,
                 somenteArquivadas: req.query.somente_arquivadas === 'true',
                 incluirInativas: req.query.incluir_inativas === 'true',
-                ...(texto(req.query.status) ? { status: texto(req.query.status) } : {}),
-                ...(texto(req.query.responsavel) ? { responsavel: texto(req.query.responsavel) } : {}),
-                ...(texto(req.query.busca) ? { busca: texto(req.query.busca) } : {}),
-                ...(texto(req.query.atalho) ? { atalho: texto(req.query.atalho) } : {}),
-                ...(texto(req.query.prazo_de) ? { prazoDe: texto(req.query.prazo_de) } : {}),
-                ...(texto(req.query.prazo_ate) ? { prazoAte: texto(req.query.prazo_ate) } : {}),
+                ...(status !== undefined ? { status } : {}),
+                ...(responsavel !== undefined ? { responsavel } : {}),
+                ...(busca !== undefined ? { busca } : {}),
+                ...(atalho !== undefined ? { atalho } : {}),
+                ...(prazoDe !== undefined ? { prazoDe } : {}),
+                ...(prazoAte !== undefined ? { prazoAte } : {}),
             }));
         }
         return resp.status(200).json(await serviceOrdemServico.listar({ incluirArquivadas }, usuario));
